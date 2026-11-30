@@ -2474,6 +2474,12 @@
   }
 
   function planAddressOptions(kind) {
+    if (kind === 'plan') {
+      return [
+        { key: 'plan-yes', label: t('plan.planAskYes') },
+        { key: 'plan-no', label: t('plan.planAskNo') },
+      ];
+    }
     const origins = planOrigins();
     const recent = latestPlanOrigin(origins);
     const options = [];
@@ -2516,12 +2522,13 @@
     const text = String(content || '');
     const depart = text.includes('[[ASK_DEPART]]');
     const ret = text.includes('[[ASK_RETURN]]');
+    const plan = text.includes('[[ASK_PLAN]]');
     return {
       content: text
-        .replace(/\[\[ASK_(?:DEPART|RETURN)\]\]/g, '')
+        .replace(/\[\[ASK_(?:DEPART|RETURN|PLAN)\]\]/g, '')
         .replace(/\s+([。！？!?，,.;；])/g, '$1')
         .trim(),
-      prompt: depart ? 'depart' : ret ? 'return' : null,
+      prompt: depart ? 'depart' : ret ? 'return' : plan ? 'plan' : null,
     };
   }
 
@@ -2529,6 +2536,21 @@
     const choice = planState.addressChoice;
     const kind = planState.addressPrompt;
     if (!choice || !kind || planState.busy) return;
+
+    if (kind === 'plan') {
+      const yes = choice.type === 'plan-yes';
+      const text = yes ? t('plan.planAskMsgYes') : t('plan.planAskMsgNo');
+      planState.addressChoice = null;
+      planState.addressPrompt = null;
+      planState.addressStage = yes ? 'await-depart' : 'idle';
+      planState.messages.push({ role: 'user', content: text });
+      planState.busy = true;
+      storeDraft();
+      renderNewJourney();
+      runChatTurn();
+      return;
+    }
+
     const same = choice.type === 'same';
     const address = same ? planState.departAddress : choice.address;
     if (kind === 'depart') planState.departAddress = address || null;
@@ -2911,9 +2933,7 @@
       return;
     }
     planState.turn += 1;
-    if (!planState.messages.length && planState.addressStage === 'idle') {
-      planState.addressStage = 'await-depart';
-    }
+    // 首条消息由 AI 先做目的地简介并询问是否规划；用户确认后再进入地址流程。
     planState.messages.push({ role: 'user', content: text });
     planState.text = text;
 

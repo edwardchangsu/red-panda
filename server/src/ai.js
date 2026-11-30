@@ -9,19 +9,24 @@ export class AIError extends Error {
 
 function mockReply(messages) {
   const last = String(messages.at(-1)?.content ?? '');
-  const match = /旅程名称[：:]\s*(.+)/.exec(last);
-  const name = (match?.[1] ?? '无名之地').split('\n')[0].trim();
   const userTexts = messages
     .filter((message) => message?.role === 'user')
     .map((message) => String(message.content ?? ''));
   const askedDepart = userTexts.some((text) => /出发地址|Departure address|Abreiseadresse/.test(text));
   const askedReturn = userTexts.some((text) => /返回地址|Return address|Rückkehradresse/.test(text));
+  const askedPlan = userTexts.some((text) => /帮我规划旅程|Help me plan this trip|Hilf mir, die Reise zu planen|暂时不用，先看看|Not now, just looking|Jetzt nicht, ich schaue erst mal/.test(text));
+  const declinedPlan = /暂时不用，先看看|Not now, just looking|Jetzt nicht, ich schaue erst mal/.test(last);
+
+  if (!askedPlan) {
+    const place = last.replace(/[。！？!?]/g, '').trim().slice(0, 20) || '这个地方';
+    return `${place}很值得一去，这里有独特的风景和当地氛围，慢慢走能感受到它的故事。需要我帮你规划这趟旅程吗？ [[ASK_PLAN]]`;
+  }
+  if (declinedPlan) {
+    return '好的，有需要随时告诉我，我可以帮你规划路线、时间和行程安排。';
+  }
+
   const marker = !askedDepart ? ' [[ASK_DEPART]]' : !askedReturn ? ' [[ASK_RETURN]]' : '';
-  return [
-    `自「${name}」启程，山色入海，风声如古卷翻动。`,
-    '沿途所见，有青丘之狐踏月，有烛龙衔火照夜；',
-    '行至水穷处，忽见一页未写完的旅程，正等着旅人落下自己的名字。',
-  ].join('') + marker;
+  return `好的，我们来规划这趟旅程。请告诉我你的出发地址。${marker}`;
 }
 
 /**
