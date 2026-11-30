@@ -11,11 +11,17 @@ function mockReply(messages) {
   const last = String(messages.at(-1)?.content ?? '');
   const match = /旅程名称[：:]\s*(.+)/.exec(last);
   const name = (match?.[1] ?? '无名之地').split('\n')[0].trim();
+  const userTexts = messages
+    .filter((message) => message?.role === 'user')
+    .map((message) => String(message.content ?? ''));
+  const askedDepart = userTexts.some((text) => /出发地址|Departure address|Abreiseadresse/.test(text));
+  const askedReturn = userTexts.some((text) => /返回地址|Return address|Rückkehradresse/.test(text));
+  const marker = !askedDepart ? ' [[ASK_DEPART]]' : !askedReturn ? ' [[ASK_RETURN]]' : '';
   return [
     `自「${name}」启程，山色入海，风声如古卷翻动。`,
     '沿途所见，有青丘之狐踏月，有烛龙衔火照夜；',
     '行至水穷处，忽见一页未写完的旅程，正等着旅人落下自己的名字。',
-  ].join('');
+  ].join('') + marker;
 }
 
 /**

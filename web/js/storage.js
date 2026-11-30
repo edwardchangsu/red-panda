@@ -12,6 +12,21 @@
     return `${LOCAL_DB}-${owner.replace(/[^a-z0-9._-]+/gi, '_')}`;
   }
 
+  /** Keep only the address fields the plan UI actually uses. */
+  function normalizePlanAddress(value) {
+    if (!value || typeof value !== 'object') return null;
+    const address = {
+      name: String(value.name ?? '').trim().slice(0, 120),
+      address: String(value.address ?? '').trim().slice(0, 300),
+      lat: Number.isFinite(value.lat) ? value.lat : null,
+      lng: Number.isFinite(value.lng) ? value.lng : null,
+      province: String(value.province ?? '').slice(0, 80),
+      city: String(value.city ?? '').slice(0, 80),
+      district: String(value.district ?? '').slice(0, 80),
+    };
+    return address.name || address.address ? address : null;
+  }
+
   /** Mirror the server's normalization so local journeys keep the same shape. */
   function normalizeLocalPlan(value) {
     if (!value || typeof value !== 'object') return null;
@@ -27,10 +42,18 @@
         returnTime: String(raw.returnTime ?? '').trim().slice(0, 16),
       });
     }
-    if (!items.length) return null;
+    const departAddress = normalizePlanAddress(value.departAddress);
+    const returnAddress = normalizePlanAddress(value.returnAddress);
+    if (!items.length && !departAddress && !returnAddress) return null;
     const departs = items.map((item) => item.departTime).filter(Boolean).sort();
     const returns = items.map((item) => item.returnTime).filter(Boolean).sort();
-    return { items, departTime: departs[0] ?? '', returnTime: returns.at(-1) ?? '' };
+    return {
+      items,
+      departTime: departs[0] ?? '',
+      returnTime: returns.at(-1) ?? '',
+      departAddress,
+      returnAddress,
+    };
   }
 
   function makeId() {

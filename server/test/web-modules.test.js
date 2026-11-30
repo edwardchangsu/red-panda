@@ -66,6 +66,17 @@ test('前端本地存储模块按账号隔离数据库名并归一化行程计�
   assert.equal(journey.id, 99);
   assert.equal(journey.depart_time, '2026-11-10T08:00');
   assert.equal(journey.return_time, '2026-11-15T20:00');
+
+  // 聊天询问的出发 / 返回地址也要能在没有目的地条目的情况下单独保存。
+  const addressOnly = storage.normalizeLocalPlan({
+    items: [],
+    departAddress: { name: '家', address: '北京市东城区', lat: 39.9, lng: 116.4 },
+    returnAddress: { name: '公司', address: '北京市海淀区', lat: 39.98, lng: 116.3 },
+  });
+  assert.equal(addressOnly.items.length, 0);
+  assert.equal(addressOnly.departAddress.name, '家');
+  assert.equal(addressOnly.returnAddress.name, '公司');
+  assert.equal(storage.normalizeLocalPlan({ items: [] }), null);
 });
 
 test('旧资料中的昵称不会覆盖当前账号的邮箱前缀', () => {

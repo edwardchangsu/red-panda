@@ -1139,7 +1139,10 @@
     // Entering "create journey" from another page always starts a fresh plan,
     // unless the user picked one of the cached drafts.
     if (route.name === 'new') {
-      if (pendingDraft) {
+      if (planStateSnapshot) {
+        Object.assign(planState, planStateSnapshot);
+        planStateSnapshot = null;
+      } else if (pendingDraft) {
         const draft = pendingDraft;
         pendingDraft = null;
         resetPlanState();
@@ -1156,6 +1159,9 @@
         planState.backgroundIndex = backgroundIndexForDraft(draft);
         planState.suggestion = draft.suggestion || planPlaceholders()[planState.backgroundIndex] || '';
         planState.title = draft.title || '';
+        planState.departAddress = draft.departAddress || null;
+        planState.returnAddress = draft.returnAddress || null;
+        planState.addressStage = draft.addressStage || 'idle';
       } else if (currentRouteName !== 'new') {
         resetPlanState();
       }
@@ -2209,7 +2215,16 @@
     turn: 0,
     splitView: false,
     splitPreferred: false,
+    // 聊天里询问的出发 / 返回地址，以及当前选项列表的选中态。
+    departAddress: null,
+    returnAddress: null,
+    addressPrompt: null,
+    addressChoice: null,
+    addressStage: 'idle',
   };
+  // 跳去常用地址页 / 地图选点时暂存整个计划，返回后原样恢复。
+  let planStateSnapshot = null;
+  let planAddressRequest = null;
   let planScrollSettleTimer = null;
 
   /** Full-screen painting behind the plan page, in the same order as the suggestions. */
@@ -2230,6 +2245,11 @@
     planState.draftCreatedAt = '';
     planState.tab = 'chat';
     planState.splitView = false;
+    planState.departAddress = null;
+    planState.returnAddress = null;
+    planState.addressPrompt = null;
+    planState.addressChoice = null;
+    planState.addressStage = 'idle';
     // splitPreferred 保留用户偏好，不在每次重置时清掉
   }
 
@@ -2338,6 +2358,169 @@
     }));
   }
 
+  // ---- address prompts: frequent addresses / map pick / submit ----------
+
+  function planOrigins() {
+    return Array.isArray(state.user?.usualOrigin) ? [...state.user.usualOrigin] : [];
+  }
+
+  function originLabel(origin) {
+    if (!origin) return '';
+    return String(
+      origin.name || origin.address ||
+        [origin.district, origin.city, origin.province].filter(Boolean).join('') ||
+        t('settings.positionFallback'),
+    ).trim();
+  }
+
+  function samePlanAddress(a, b) {
+    if (!a || !b) return false;
+    if ([a.lat, a.lng, b.lat, b.lng].every(Number.isFinite)) {
+      return Math.abs(a.lat - b.lat) < 0.0001 && Math.abs(a.lng - b.lng) < 0.0001;
+    }
+    return originLabel(a) === originLabel(b);
+  }
+
+  /** Most recently chosen address, or the newest saved one when no pick exists. */
+  function latestPlanOrigin(origins) {
+    const list = Array.isArray(origins) ? origins : [];
+    if (!list.length) return null;
+    const stamped = list.filter((item) => item && Number.isFinite(Date.parse(item.lastUsedAt || '')));
+    if (stamped.length) {
+      return stamped.reduce((best, item) =>
+        Date.parse(item.lastUsedAt) > Date.parse(best.lastUsedAt) ? item : best);
+    }
+    return list[list.length - 1] || null;
+  }
+
+  async function savePlanOrigins(origins) {
+    const result = await api('/api/me/usual-origin', { method: 'PUT', body: { origins } });
+    state.user.usualOrigin = result.usualOrigin || origins;
+    cacheUser(state.user);
+  }
+
+  async function recordPlanOrigin(address, addToFrequent) {
+    const origins = planOrigins();
+    const stamp = new Date().toISOString();
+    const idx = origins.findIndex((item) => samePlanAddress(item, address));
+    if (idx >= 0) {
+      origins[idx] = { ...origins[idx], lastUsedAt: stamp };
+    } else if (addToFrequent) {
+      origins.push({ ...address, lastUsedAt: stamp });
+    } else {
+      return;
+    }
+    try { await savePlanOrigins(origins); } catch { /* keep the choice even if saving fails */ }
+  }
+
+  function snapshotPlanState() {
+    planStateSnapshot = {
+      ...planState,
+      messages: planState.messages.map((message) => ({ ...message })),
+      items: planState.items.map((item) => ({ ...item })),
+      addressChoice: planState.addressChoice ? { ...planState.addressChoice } : null,
+    };
+  }
+
+  function requestPlanAddress(kind, source, choiceType = source) {
+    snapshotPlanState();
+    planAddressRequest = { kind, source, choiceType, returnHash: location.hash || '#/new' };
+    navigate('#/settings/origin');
+  }
+
+  function applyPlanAddressPick(kind, source, address) {
+    const choice = {
+      type: planAddressRequest?.choiceType || source,
+      address: address ? { ...address } : null,
+      addToFrequent: false,
+    };
+    planState.addressChoice = choice;
+    // 返回创建页时 render() 会用快照覆盖 planState，选中项也要一起带回去。
+    if (planStateSnapshot) planStateSnapshot.addressChoice = { ...choice };
+    const target = planAddressRequest?.returnHash || '#/new';
+    planAddressRequest = null;
+    navigate(target);
+  }
+
+  function planAddressOptions(kind) {
+    const origins = planOrigins();
+    const recent = latestPlanOrigin(origins);
+    const options = [];
+    if (kind === 'return') options.push({ key: 'same', label: t('plan.addrOptSame') });
+    if (recent) {
+      options.push({ key: 'frequent', label: t('plan.addrOptFrequent'), detail: originLabel(recent), address: recent });
+    }
+    if (origins.length >= 2) options.push({ key: 'other', label: t('plan.addrOptOther') });
+    options.push({ key: 'new', label: kind === 'depart' ? t('plan.addrOptNewDepart') : t('plan.addrOptNewReturn') });
+    options.push({ key: 'skip', label: t('plan.addrOptSkip') });
+    return options;
+  }
+
+  function addressChoiceMarkup(kind) {
+    const choice = planState.addressChoice || {};
+    const rows = planAddressOptions(kind).map((option) => {
+      const active = choice.type === option.key;
+      let detail = '';
+      if (option.key === 'frequent' && option.detail) {
+        detail = `<span class="chat-addr-detail">${esc(option.detail)}</span>`;
+      } else if (active && choice.address && (option.key === 'other' || option.key === 'new')) {
+        detail = `<span class="chat-addr-detail">${esc(t('plan.addrSelected', { name: originLabel(choice.address) }))}</span>`;
+      }
+      if (active && option.key === 'new' && choice.address) {
+        detail += `<label class="chat-addr-check" data-action="plan-addr-check"><input type="checkbox" ${choice.addToFrequent ? 'checked' : ''} /> ${esc(t('plan.addrAddToFrequent'))}</label>`;
+      }
+      return `<div class="chat-addr-option${active ? ' active' : ''}" role="button" tabindex="0" data-action="plan-addr-option" data-option="${option.key}">
+        <span class="chat-addr-radio" aria-hidden="true"></span>
+        <span class="chat-addr-label">${esc(option.label)}</span>
+        ${detail}
+      </div>`;
+    }).join('');
+    return `<div class="chat-address-options">
+      <div class="chat-addr-list">${rows}</div>
+      <button type="button" class="btn primary chat-addr-submit" data-action="plan-addr-submit" ${choice.type ? '' : 'disabled'}>${esc(t('plan.addrSubmit'))}</button>
+    </div>`;
+  }
+
+  function extractAddressMarker(content) {
+    const text = String(content || '');
+    const depart = text.includes('[[ASK_DEPART]]');
+    const ret = text.includes('[[ASK_RETURN]]');
+    return {
+      content: text
+        .replace(/\[\[ASK_(?:DEPART|RETURN)\]\]/g, '')
+        .replace(/\s+([。！？!?，,.;；])/g, '$1')
+        .trim(),
+      prompt: depart ? 'depart' : ret ? 'return' : null,
+    };
+  }
+
+  async function submitPlanAddressChoice() {
+    const choice = planState.addressChoice;
+    const kind = planState.addressPrompt;
+    if (!choice || !kind || planState.busy) return;
+    const same = choice.type === 'same';
+    const address = same ? planState.departAddress : choice.address;
+    if (kind === 'depart') planState.departAddress = address || null;
+    else planState.returnAddress = address || null;
+
+    if (address && !same) {
+      await recordPlanOrigin(address, choice.type === 'new' && choice.addToFrequent);
+    }
+
+    const name = address ? originLabel(address) : t('plan.addrOptSkip');
+    const text = kind === 'depart'
+      ? t('plan.addrMsgDepart', { name })
+      : t('plan.addrMsgReturn', { name });
+    planState.addressChoice = null;
+    planState.addressPrompt = null;
+    planState.addressStage = kind === 'depart' ? 'await-return' : 'done';
+    planState.messages.push({ role: 'user', content: text });
+    planState.busy = true;
+    storeDraft();
+    renderNewJourney();
+    runChatTurn();
+  }
+
   /** Local drafts keep a plan alive when the user leaves the page. */
   function loadDrafts() {
     try {
@@ -2392,6 +2575,9 @@
       title: planState.title,
       displayTitle: planTitle(),
       backgroundIndex: planState.backgroundIndex,
+      departAddress: planState.departAddress,
+      returnAddress: planState.returnAddress,
+      addressStage: planState.addressStage,
     };
     const list = loadDrafts().filter((entry) => entry.id !== draft.id);
     list.unshift(draft);
@@ -2438,7 +2624,7 @@
             <p>${t('plan.chatHelloSub')}</p>
           </div>`);
       }
-      plan.messages.forEach((message) => {
+      plan.messages.forEach((message, index) => {
         const isUser = message.role === 'user';
         parts.push(`
           <div class="chat-msg ${isUser ? 'is-user' : 'is-assistant'}${message.error ? ' is-error' : ''}">
@@ -2448,6 +2634,10 @@
                 : ''
             }</div>
           </div>`);
+        // 地址选项只贴在最后一条正常 AI 回复下面，用户一回复就收起。
+        if (!isUser && !message.error && index === plan.messages.length - 1 && !plan.busy && plan.addressPrompt) {
+          parts.push(addressChoiceMarkup(plan.addressPrompt));
+        }
       });
       if (plan.busy) {
         parts.push(`
@@ -2481,8 +2671,17 @@
         })
         .filter(Boolean)
         .join('');
-      const details = itemCards
-        ? `<div class="plan-item-list">${itemCards}</div>`
+      const addressRows = [
+        { label: t('plan.fieldDepartAddress'), address: plan.departAddress },
+        { label: t('plan.fieldReturnAddress'), address: plan.returnAddress },
+      ].filter((row) => row.address);
+      const addressCard = addressRows.length
+        ? `<div class="plan-item"><table class="plan-vertical-table"><tbody>${addressRows
+            .map((row) => `<tr><th>${row.label}</th><td>${esc(originLabel(row.address))}</td></tr>`)
+            .join('')}</tbody></table></div>`
+        : '';
+      const details = itemCards || addressCard
+        ? `<div class="plan-item-list">${addressCard}${itemCards}</div>`
         : `<p class="plan-empty">${t('plan.planEmpty')}</p>`;
       const title = esc(planTitle());
       const titleMarkup = plan.editingTitle
@@ -2517,8 +2716,8 @@
           <section class="plan-page plan-chat-page" role="tabpanel" aria-label="${t('plan.tabChat')}">
             <div class="chat-messages plan-edge-fade" id="chat-messages">${chatMarkup()}</div>
             <form class="chat-composer" id="chat-form">
-              <textarea id="chat-input" rows="1" maxlength="500" placeholder="${placeholder}" aria-label="${t('plan.send')}"></textarea>
-              <button class="chat-send" type="submit" aria-label="${t('plan.send')}" ${plan.busy ? 'disabled' : ''}>
+              <textarea id="chat-input" rows="1" maxlength="500" placeholder="${placeholder}" aria-label="${t('plan.send')}" ${plan.busy || plan.addressPrompt ? 'disabled' : ''}></textarea>
+              <button class="chat-send" type="submit" aria-label="${t('plan.send')}" ${plan.busy || plan.addressPrompt ? 'disabled' : ''}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
               </button>
             </form>
@@ -2633,7 +2832,7 @@
   }
 
   function sendChatMessage() {
-    if (planState.busy) return;
+    if (planState.busy || planState.addressPrompt) return;
     const input = document.getElementById('chat-input');
     // 一开始的灰色示例可以直接点发送；聊起来后的「回复小熊猫」只是输入提示。
     const typed = String(input?.value ?? '').trim();
@@ -2643,6 +2842,9 @@
       return;
     }
     planState.turn += 1;
+    if (!planState.messages.length && planState.addressStage === 'idle') {
+      planState.addressStage = 'await-depart';
+    }
     planState.messages.push({ role: 'user', content: text });
     planState.text = text;
     planState.busy = true;
@@ -2714,6 +2916,19 @@
   function finishChatTurn({ reply = '', error = '', items = null } = {}, turn) {
     // 用户已经离开或重新发送过，旧回复就不要再写回当前计划。
     if (turn !== planState.turn) return;
+    let nextPrompt = null;
+    if (reply) {
+      const parsed = extractAddressMarker(reply);
+      reply = parsed.content;
+      nextPrompt = parsed.prompt;
+      // 模型没按约定写标记时，仍按对话阶段兜底展示选项。
+      if (!nextPrompt && !error) {
+        if (planState.addressStage === 'await-depart') nextPrompt = 'depart';
+        else if (planState.addressStage === 'await-return') nextPrompt = 'return';
+      }
+    }
+    planState.addressPrompt = reply && !error ? nextPrompt : null;
+    planState.addressChoice = null;
     if (reply || error) {
       planState.messages.push({ role: 'assistant', content: reply || error, error: Boolean(error) });
     }
@@ -2750,7 +2965,11 @@
     try {
       const { journey } = await api('/api/journeys', {
         method: 'POST',
-        body: { name, description: description || planState.text, plan: { items } },
+        body: {
+          name,
+          description: description || planState.text,
+          plan: { items, departAddress: planState.departAddress, returnAddress: planState.returnAddress },
+        },
       });
       removeDraft(planState.draftId);
       toast(t('plan.savedToast'));
@@ -3291,7 +3510,8 @@
   }
 
   function renderJourneyView(journey) {
-    const plan = journey.plan?.items?.length ? journey.plan : null;
+    const hasPlan = Boolean(journey.plan && (journey.plan.items?.length || journey.plan.departAddress || journey.plan.returnAddress));
+    const plan = hasPlan ? journey.plan : null;
     app.innerHTML = `
       <div class="screen">
         ${topbar({
@@ -3314,7 +3534,14 @@
               </tr>
             </thead>
             <tbody>
-              ${plan.items
+              ${[
+                [t('plan.fieldDepartAddress'), plan.departAddress],
+                [t('plan.fieldReturnAddress'), plan.returnAddress],
+              ]
+                .filter(([, address]) => address)
+                .map(([label, address]) => `<tr><td colspan="3"><strong>${label}：</strong>${esc(originLabel(address))}</td></tr>`)
+                .join('')}
+              ${(plan.items || [])
                 .map(
                   (item) => `
                 <tr>
@@ -3742,18 +3969,34 @@
       const list = document.getElementById('origin-list');
       if (!list) return;
       const origins = currentOrigins();
-      list.innerHTML = origins.map((o, i) => `<div class="origin-swipe" data-origin-index="${i}">
+      const selecting = planAddressRequest?.source === 'frequent';
+      const rows = selecting
+        ? origins.map((o, i) => `<button type="button" class="origin-select-row" data-origin-select="${i}">
+            <span class="origin-item-main"><strong>${esc(o.name || o.address || '—')}</strong><small>${esc(o.address || [o.district,o.city,o.province].filter(Boolean).join('') || '')}</small></span>
+            <span class="origin-select-arrow" aria-hidden="true">›</span>
+          </button>`).join('')
+        : origins.map((o, i) => `<div class="origin-swipe" data-origin-index="${i}">
         <button type="button" class="origin-swipe-delete" data-origin-delete="${i}" aria-label="${esc(t('draft.delete'))}">${esc(t('draft.delete'))}</button>
         <div class="origin-swipe-row">
           <div class="origin-item-main"><strong>${esc(o.name || o.address || '—')}</strong><small>${esc(o.address || [o.district,o.city,o.province].filter(Boolean).join('') || '')}</small></div>
         </div>
-      </div>`).join('')
-        || `<p class="origin-empty">${esc(t('settings.originEmpty'))}</p>`;
+      </div>`).join('');
+      list.innerHTML = (selecting
+        ? `<button type="button" class="btn ghost block origin-select-cancel" data-action="plan-addr-cancel">${esc(t('common.cancel'))}</button>${rows}`
+        : rows) || `<p class="origin-empty">${esc(t('settings.originEmpty'))}</p>`;
     };
     renderOrigins();
 
     const originList = document.getElementById('origin-list');
     originList?.addEventListener('click', async (e) => {
+      if (planAddressRequest?.source === 'frequent') {
+        const select = e.target.closest('[data-origin-select]');
+        if (select) {
+          const address = currentOrigins()[Number(select.dataset.originSelect)];
+          if (address) applyPlanAddressPick(planAddressRequest.kind, 'frequent', address);
+        }
+        return;
+      }
       if (suppressOriginSwipeClick) {
         if (e.target.closest('.origin-swipe')) {
           e.preventDefault();
@@ -4393,6 +4636,11 @@
     async function confirmPick() {
       if (!selectedPoi) { toast(t('settings.originNeedSelect')); return; }
       const origin = { name: selectedPoi.name || '', address: selectedPoi.address || '', lat: selectedPoi.lat, lng: selectedPoi.lng, province: selectedPoi.province || '', city: selectedPoi.city || '', district: selectedPoi.district || '' };
+      // 聊天里选择「新的位置」时，确认选点只回填选项，不直接写进常用地址。
+      if (planAddressRequest?.source === 'new') {
+        applyPlanAddressPick(planAddressRequest.kind, 'new', origin);
+        return;
+      }
       try {
         await saveOrigins([...currentOrigins(), origin]);
         toast(t('settings.originSaved'));
@@ -4400,7 +4648,14 @@
       } catch (err) { toast(err.message, 'error'); }
     }
     const handlePickerAction = (e) => {
-      if (e.target.closest('#origin-picker-back')) { e.preventDefault(); e.stopPropagation(); closePicker(); return true; }
+      if (e.target.closest('#origin-picker-back')) {
+        e.preventDefault(); e.stopPropagation();
+        if (planAddressRequest?.source === 'new') {
+          planAddressRequest = null;
+          goBack();
+        } else closePicker();
+        return true;
+      }
       if (e.target.closest('#origin-picker-locate')) { e.preventDefault(); e.stopPropagation(); locateCurrent(true); return true; }
       if (e.target.closest('#origin-picker-confirm')) { e.preventDefault(); e.stopPropagation(); confirmPick(); return true; }
     };
@@ -4509,6 +4764,11 @@
         }
       });
     });
+
+    // 从聊天选项跳过来时，地图选点页直接打开，确认后回到聊天选项列表。
+    if (planAddressRequest?.source === 'new' && section === 'origin' && picker) {
+      openPicker();
+    }
   }
 
   async function doLogout() {
@@ -4730,6 +4990,39 @@
         break;
       case 'plan-chat-retry':
         retryChatTurn();
+        break;
+      case 'plan-addr-option': {
+        if (planState.busy || !planState.addressPrompt) break;
+        const key = target.dataset.option;
+        if (key === 'other') {
+          requestPlanAddress(planState.addressPrompt, 'frequent', 'other');
+          break;
+        }
+        if (key === 'new') {
+          requestPlanAddress(planState.addressPrompt, 'new');
+          break;
+        }
+        const choice = { type: key, address: null, addToFrequent: false };
+        if (key === 'frequent') {
+          const recent = latestPlanOrigin(planOrigins());
+          choice.address = recent ? { ...recent } : null;
+        }
+        planState.addressChoice = choice;
+        renderNewJourney();
+        break;
+      }
+      case 'plan-addr-check': {
+        if (!planState.addressChoice) break;
+        const input = target.querySelector('input[type="checkbox"]');
+        planState.addressChoice.addToFrequent = Boolean(input?.checked);
+        break;
+      }
+      case 'plan-addr-submit':
+        submitPlanAddressChoice();
+        break;
+      case 'plan-addr-cancel':
+        planAddressRequest = null;
+        goBack();
         break;
       case 'plan-save':
         savePlanAsJourney();
@@ -5062,12 +5355,22 @@
   window.__redPandaSystemBack = () => {
     const picker = document.getElementById('origin-picker');
     if (picker && !picker.hidden) {
-      picker.hidden = true;
-      const results = document.getElementById('origin-picker-search-results');
-      if (results) results.hidden = true;
+      if (planAddressRequest) {
+        planAddressRequest = null;
+        goBack();
+      } else {
+        picker.hidden = true;
+        const results = document.getElementById('origin-picker-search-results');
+        if (results) results.hidden = true;
+      }
       return true;
     }
     const route = parseRoute();
+    if (planAddressRequest && route.name === 'settings') {
+      planAddressRequest = null;
+      goBack();
+      return true;
+    }
     if (route.name === 'settings') {
       if (route.section) replaceHash('#/settings');
       else replaceHash('#/me');

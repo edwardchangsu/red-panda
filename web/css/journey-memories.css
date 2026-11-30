@@ -1025,3 +1025,141 @@
   background: rgba(140, 47, 35, 0.96);
 }
 
+/* 聊天地址询问：选项直接贴在 AI 气泡下方 */
+.chat-address-options {
+  margin: -4px 0 16px 42px;
+  max-width: min(86%, 420px);
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--glass-card, var(--card));
+  box-shadow: var(--app-shadow);
+}
+
+.chat-addr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chat-addr-option {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 2px 8px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-addr-option:hover {
+  background: var(--glass-line, rgba(0, 0, 0, 0.04));
+}
+
+.chat-addr-option.active {
+  border-color: var(--accent);
+  background: var(--glass-card-strong, var(--card));
+}
+
+.chat-addr-radio {
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--line-strong, var(--muted));
+  border-radius: 50%;
+}
+
+.chat-addr-option.active .chat-addr-radio {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 3px var(--glass-card, var(--card));
+  background: var(--accent);
+}
+
+.chat-addr-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-addr-detail {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.chat-addr-check {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chat-addr-submit {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.btn:disabled,
+.chat-send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 从聊天跳进「常用地址」时的选择模式 */
+.origin-select-cancel {
+  margin-bottom: 10px;
+}
+
+.origin-select-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 14px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--glass-card, var(--card));
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.origin-select-row .origin-item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.origin-item-main strong,
+.origin-item-main small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.origin-item-main small {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.origin-select-arrow {
+  color: var(--muted);
+  font-size: 20px;
+}
+
