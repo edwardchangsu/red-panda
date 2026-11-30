@@ -3822,6 +3822,7 @@
           ${panel('origin', `<section class="card panel origin-panel">
             <div id="origin-list" class="origin-address-list"></div>
             <button class="btn primary block" type="button" id="origin-add">＋ ${esc(t('settings.originAdd'))}</button>
+            <button class="btn ghost block origin-select-cancel" id="origin-select-cancel" type="button" data-action="plan-addr-cancel" hidden>${esc(t('common.cancel'))}</button>
             <p class="form-error" id="origin-error" hidden></p>
           </section>
           <div id="origin-picker" class="origin-picker" hidden>
@@ -3999,9 +4000,9 @@
           <div class="origin-item-main"><strong>${esc(o.name || o.address || '—')}</strong><small>${esc(o.address || [o.district,o.city,o.province].filter(Boolean).join('') || '')}</small></div>
         </div>
       </div>`).join('');
-      list.innerHTML = (selecting
-        ? `<button type="button" class="btn ghost block origin-select-cancel" data-action="plan-addr-cancel">${esc(t('common.cancel'))}</button>${rows}`
-        : rows) || `<p class="origin-empty">${esc(t('settings.originEmpty'))}</p>`;
+      list.innerHTML = rows || `<p class="origin-empty">${esc(t('settings.originEmpty'))}</p>`;
+      const cancel = document.getElementById('origin-select-cancel');
+      if (cancel) cancel.hidden = !selecting;
     };
     renderOrigins();
 

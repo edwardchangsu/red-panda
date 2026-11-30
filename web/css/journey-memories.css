@@ -1140,7 +1140,11 @@
 
 /* 从聊天跳进「常用地址」时的选择模式 */
 .origin-select-cancel {
-  margin-bottom: 10px;
+  margin-top: 10px;
+}
+
+.origin-select-cancel[hidden] {
+  display: none;
 }
 
 .origin-select-row {
