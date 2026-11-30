@@ -2542,7 +2542,7 @@
       const text = yes ? t('plan.planAskMsgYes') : t('plan.planAskMsgNo');
       planState.addressChoice = null;
       planState.addressPrompt = null;
-      planState.addressStage = yes ? 'await-depart' : 'idle';
+      planState.addressStage = yes ? 'await-depart' : 'plan-declined';
       planState.messages.push({ role: 'user', content: text });
       planState.busy = true;
       storeDraft();
@@ -3029,6 +3029,14 @@
       const parsed = extractAddressMarker(reply);
       reply = parsed.content;
       nextPrompt = parsed.prompt;
+      // 用户已明确拒绝规划时，不再重复弹出规划确认或进入地址流程；但用户后来明确要求规划则放行。
+      if (planState.addressStage === 'plan-declined' && (nextPrompt === 'plan' || nextPrompt === 'depart' || nextPrompt === 'return')) {
+        const lastUser = [...planState.messages].reverse().find((m) => m.role === 'user' && !m.addressReply)?.content || '';
+        const wantsPlan = /规划|帮我规划|plan|安排.*行程|reise planen|planen/i.test(lastUser);
+        if (!wantsPlan) nextPrompt = null;
+        else planState.addressStage = 'idle';
+      }
+      if (nextPrompt === 'plan' && planState.addressStage !== 'idle') nextPrompt = null;
       // 模型没按约定写标记时，仍按对话阶段兜底展示选项。
       if (!nextPrompt && !error) {
         if (planState.addressStage === 'await-depart') nextPrompt = 'depart';
