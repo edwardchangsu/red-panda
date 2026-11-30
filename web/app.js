@@ -2693,7 +2693,7 @@
             .join('')}</tbody></table></div>`
         : '';
       const details = itemCards || addressCard
-        ? `<div class="plan-item-list">${addressCard}${itemCards}</div>`
+        ? `<div class="plan-item-list">${itemCards}${addressCard}</div>`
         : `<p class="plan-empty">${t('plan.planEmpty')}</p>`;
       const title = esc(planTitle());
       const titleMarkup = plan.editingTitle
@@ -3552,13 +3552,6 @@
               </tr>
             </thead>
             <tbody>
-              ${[
-                [t('plan.fieldDepartAddress'), plan.departAddress],
-                [t('plan.fieldReturnAddress'), plan.returnAddress],
-              ]
-                .filter(([, address]) => address)
-                .map(([label, address]) => `<tr><td colspan="3"><strong>${label}：</strong>${esc(originLabel(address))}</td></tr>`)
-                .join('')}
               ${(plan.items || [])
                 .map(
                   (item) => `
@@ -3568,6 +3561,13 @@
                   <td>${esc(fmtDate(item.returnTime))}</td>
                 </tr>`,
                 )
+                .join('')}
+              ${[
+                [t('plan.fieldDepartAddress'), plan.departAddress],
+                [t('plan.fieldReturnAddress'), plan.returnAddress],
+              ]
+                .filter(([, address]) => address)
+                .map(([label, address]) => `<tr><td colspan="3"><strong>${label}：</strong>${esc(originLabel(address))}</td></tr>`)
                 .join('')}
             </tbody>
           </table>`
