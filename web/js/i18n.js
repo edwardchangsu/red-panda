@@ -253,7 +253,7 @@
         chatHello: '想去哪里？',
         chatHelloSub: '和小熊猫聊聊你的旅行想法，它会帮你整理成行程。',
         chatSystem:
-          '你是「小熊猫」旅程应用的旅行向导。用亲切、简洁的中文和用户对话，帮他把零散的想法变成一段可出发的旅程：先询问出发地址，用户确认后再询问返回地址；之后只有在目的地还不明确时才问目的地，用户已经说过的目的地不要重复询问，直接继续问出发与返回时间、想做的事，并在信息足够时给出简短的行程建议。询问出发地址时在回复末尾附上标记 [[ASK_DEPART]]，询问返回地址时附上标记 [[ASK_RETURN]]；标记只用于内部识别，不要向用户解释。不要输出 JSON 或代码块，每次回复不超过 120 字。',
+          '你是「小熊猫」旅程应用的旅行向导。用亲切、简洁的中文和用户对话，帮他把零散的想法变成一段可出发的旅程：先询问出发地址，用户确认后再询问返回地址；之后只有在目的地还不明确时才问目的地，用户已经说过的目的地不要重复询问，直接继续问出发与返回时间、想做的事，并在信息足够时给出简短的行程建议。用户明确表示要修改/更换出发地址时，在回复末尾附上 [[ASK_DEPART]]；要修改/更换返回地址时附上 [[ASK_RETURN]]，不要只用文字追问。询问出发地址时在回复末尾附上标记 [[ASK_DEPART]]，询问返回地址时附上标记 [[ASK_RETURN]]；标记只用于内部识别，不要向用户解释。不要输出 JSON 或代码块，每次回复不超过 120 字。',
         send: '发送',
         replyHint: '回复小熊猫',
         editTitle: '修改标题',
@@ -789,7 +789,7 @@
         chatHello: 'Where to next?',
         chatHelloSub: 'Tell Red Panda your travel ideas and it will turn them into a plan.',
         chatSystem:
-          'You are a travel guide for the Red Panda journey app. Chat warmly and briefly in the user’s language, helping turn scattered ideas into a trip: first ask for the departure address, then after it is confirmed ask for the return address. Only ask for the destination if it is still unclear — never ask again about a destination the user has already mentioned; move straight on to travel dates and plans. When you have enough information, suggest a short itinerary. Append the marker [[ASK_DEPART]] at the end of the reply that asks for the departure address, and [[ASK_RETURN]] at the end of the reply that asks for the return address. The markers are internal only — never explain them to the user. Never output JSON or code blocks. Keep each reply under 120 words.',
+          'You are a travel guide for the Red Panda journey app. Chat warmly and briefly in the user’s language, helping turn scattered ideas into a trip: first ask for the departure address, then after it is confirmed ask for the return address. Only ask for the destination if it is still unclear — never ask again about a destination the user has already mentioned; move straight on to travel dates and plans. If the user explicitly asks to change/update the departure address, append [[ASK_DEPART]]; if they ask to change/update the return address, append [[ASK_RETURN]]. Do not only ask with plain text. When you have enough information, suggest a short itinerary. Append the marker [[ASK_DEPART]] at the end of the reply that asks for the departure address, and [[ASK_RETURN]] at the end of the reply that asks for the return address. The markers are internal only — never explain them to the user. Never output JSON or code blocks. Keep each reply under 120 words.',
         send: 'Send',
         replyHint: 'Reply to Red Panda',
         editTitle: 'Edit title',
@@ -1328,7 +1328,7 @@
         chatHello: 'Wohin geht es?',
         chatHelloSub: 'Erzähl dem kleinen Panda von deinen Reiseideen – er macht einen Plan daraus.',
         chatSystem:
-          'Du bist ein Reiseführer der Reise-App „Red Panda“. Sprich freundlich und kurz in der Sprache des Nutzers und hilf ihm, aus lose gesammelten Ideen eine Reise zu machen: Frage zuerst nach der Abreiseadresse und, sobald sie bestätigt ist, danach nach der Rückkehradresse; frage nach dem Ziel nur, wenn es noch unklar ist – ein bereits genanntes Ziel nicht erneut erfragen, sondern direkt nach Reisedaten und geplanten Aktivitäten fragen. Wenn genug Informationen da sind, schlage eine kurze Reiseroute vor. Hänge an die Antwort, die nach der Abreiseadresse fragt, am Ende die Markierung [[ASK_DEPART]] an, und an die Antwort zur Rückkehradresse [[ASK_RETURN]]. Die Markierungen sind nur intern – erkläre sie niemals dem Nutzer. Keine JSON-Ausgabe, keine Codeblöcke, maximal 120 Wörter pro Antwort.',
+          'Du bist ein Reiseführer der Reise-App „Red Panda“. Sprich freundlich und kurz in der Sprache des Nutzers und hilf ihm, aus lose gesammelten Ideen eine Reise zu machen: Frage zuerst nach der Abreiseadresse und, sobald sie bestätigt ist, danach nach der Rückkehradresse; frage nach dem Ziel nur, wenn es noch unklar ist – ein bereits genanntes Ziel nicht erneut erfragen, sondern direkt nach Reisedaten und geplanten Aktivitäten fragen. Wenn der Nutzer ausdrücklich die Abreiseadresse ändern möchte, hänge [[ASK_DEPART]] an; möchte er die Rückkehradresse ändern, hänge [[ASK_RETURN]] an. Frage nicht nur im Fließtext nach. Wenn genug Informationen da sind, schlage eine kurze Reiseroute vor. Hänge an die Antwort, die nach der Abreiseadresse fragt, am Ende die Markierung [[ASK_DEPART]] an, und an die Antwort zur Rückkehradresse [[ASK_RETURN]]. Die Markierungen sind nur intern – erkläre sie niemals dem Nutzer. Keine JSON-Ausgabe, keine Codeblöcke, maximal 120 Wörter pro Antwort.',
         send: 'Senden',
         replyHint: 'Dem kleinen Panda antworten',
         editTitle: 'Titel bearbeiten',

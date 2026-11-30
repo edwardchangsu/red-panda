@@ -2894,6 +2894,20 @@
     });
   }
 
+  function detectAddressChangeIntent(text) {
+    const raw = String(text || '').trim();
+    if (!raw) return null;
+    const lower = raw.toLowerCase();
+    const hasChange = /修改|更改|换|改成|改一下|重新选|重选|不对|错了|change|update|edit|modify|switch|wrong|different|ändern|wechseln|aktualisieren|falsch/.test(lower);
+    if (!hasChange) return null;
+    const hasDepart = /出发|起点|departure|depart|from|abreise|start/.test(lower);
+    const hasReturn = /返回|回程|返程|return|back|rückkehr|rueckkehr/.test(lower);
+    if (hasDepart && !hasReturn) return 'depart';
+    if (hasReturn && !hasDepart) return 'return';
+    if (hasDepart && hasReturn) return planState.addressPrompt || 'depart';
+    return null;
+  }
+
   function sendChatMessage() {
     if (planState.busy || planState.addressPrompt) return;
     const input = document.getElementById('chat-input');
@@ -2910,6 +2924,24 @@
     }
     planState.messages.push({ role: 'user', content: text });
     planState.text = text;
+
+    const addressIntent = detectAddressChangeIntent(text);
+    if (addressIntent) {
+      const current = addressIntent === 'depart' ? planState.departAddress : planState.returnAddress;
+      planState.addressPrompt = addressIntent;
+      planState.addressStage = addressIntent === 'depart' ? 'await-depart' : 'await-return';
+      planState.addressChoice = current ? { type: 'frequent', address: { ...current }, addToFrequent: false } : null;
+      planState.busy = false;
+      if (input) {
+        input.value = '';
+        input.style.height = 'auto';
+      }
+      storeDraft();
+      renderNewJourney();
+      scrollChatToBottom();
+      return;
+    }
+
     planState.busy = true;
     if (input) {
       input.value = '';
