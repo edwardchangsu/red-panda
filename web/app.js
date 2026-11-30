@@ -2364,7 +2364,9 @@
 
   function sanitizePlanItems(items, prompt) {
     const list = Array.isArray(items) ? items : [];
-    if (PLAN_TIME_CUE.test(String(prompt || ''))) return list;
+    // 地图坐标的小数点不是日期分隔符，避免把「42.243466」误判成时间线索。
+    const cueText = String(prompt || '').replace(/\d{1,3}\.\d{4,}/g, '');
+    if (PLAN_TIME_CUE.test(cueText)) return list;
     return list.map((item) => ({
       ...item,
       departTime: '',
@@ -2548,7 +2550,7 @@
     planState.addressChoice = null;
     planState.addressPrompt = null;
     planState.addressStage = kind === 'depart' ? 'await-return' : 'done';
-    planState.messages.push({ role: 'user', content: text, displayContent, displayDetail: detail });
+    planState.messages.push({ role: 'user', content: text, displayContent, displayDetail: detail, addressReply: true });
     planState.busy = true;
     storeDraft();
     renderNewJourney();
@@ -2605,6 +2607,7 @@
           content: message.content,
           displayContent: message.displayContent || '',
           displayDetail: message.displayDetail || '',
+          addressReply: Boolean(message.addressReply),
         })),
       items,
       departTime: depart,
@@ -2939,9 +2942,10 @@
       .filter((message) => !message.error && (message.role === 'user' || message.role === 'assistant'))
       .slice(-20)
       .map((message) => ({ role: message.role, content: message.content }));
-    // The plan extractor only needs the traveller's own words, not the guide's replies.
+    // The plan extractor only needs the traveller's own words, not the guide's replies
+    // or our generated address replies (their coordinates look like dates to the model).
     const planPrompt = planState.messages
-      .filter((message) => message.role === 'user')
+      .filter((message) => message.role === 'user' && !message.addressReply && !message.displayDetail)
       .map((message) => message.content)
       .join('\n')
       .slice(-500);
