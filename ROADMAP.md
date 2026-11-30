@@ -88,6 +88,7 @@
 
 ## 最近验证
 
+- 2026-11-30：修正「常用地址」英 / 德译文，把误译的 departure place / Abfahrtsort 改为 addresses / Adressen（含标题、保存按钮、保存提示与空态文案）；`node --check web/*.js web/js/*.js` 通过；`cd server && node --test` 通过（68/68）；`./scripts/build-android.sh` 构建通过。真机 `ELI AN00`（`192.168.10.51`）验证：设置页在 zh / en / de 下分别显示「常用地址 / Frequent addresses / Häufige Adressen」，测试后语言已恢复中文。
 - 2026-11-26：`node --check web/*.js web/js/*.js` 通过；`cd server && node --test` 通过（68/68）；`./scripts/build-android.sh` 构建通过。真机 `ELI AN00`（`192.168.10.51`）验证：旧昵称 `phone-test` 已回退为当前账号邮箱前缀 `jhello`；显式保存的 `小熊猫` 在增加常用地址、关闭定位权限并返回后保持不变；定位权限恢复系统标准授权页后仍可正常授权 / 拒绝；apk 已恢复为正式构建且定位权限保持关闭。
 - 2026-11-26：`node --check web/*.js web/js/*.js` 通过；`cd server && node --test` 通过（67/67）；`./scripts/build-android.sh` 构建通过。真机 `ELI AN00`（`192.168.10.51`）验证：恢复系统文件选择器；导入确认卡片展示详情，取消不写库、确认后计数更新；删除行程 / 删除回忆的页面内确认卡片在 zh/en/de 均可取消或确认，切换语言后卡片文案同步更新；`window.alert` / `confirm` / `prompt` 不再弹出原生界面，定位权限改由标准系统授权页处理。
 - 2026-11-26：`node --check web/*.js web/js/*.js` 通过；`cd server && node --test` 通过（65/65）；`./scripts/build-android.sh` 构建通过并在 `ELI AN00`（`192.168.10.51`）完成真机回归：登录、行程、回忆、AI mock、zh/en/de 切换、数据页、分块导出、文件导入、备份桥并发均正常，导出 `.rpd` 通过 `gzip -t`，创建旅程背景图在 `file://` WebView 中解析到 `file:///android_asset/www/paintings/athens.jpg` 且图片加载成功。
