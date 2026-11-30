@@ -277,6 +277,14 @@
   color: var(--seal-dark);
 }
 
+.chat-addr-note {
+  display: block;
+  margin-top: 3px;
+  color: rgba(255, 248, 236, 0.72);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
 .chat-retry {
   display: block;
   margin-top: 4px;

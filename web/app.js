@@ -2373,6 +2373,21 @@
     ).trim();
   }
 
+  /** 同名地点可能很多，补充完整地址与坐标供 AI 消歧，聊天气泡只作为小字备注。 */
+  function addressDetailLabel(address) {
+    if (!address) return '';
+    const name = originLabel(address);
+    const parts = [];
+    const full = String(address.address || '').trim();
+    if (full && full !== name) parts.push(full);
+    const region = [address.province, address.city, address.district].filter(Boolean).join('');
+    if (region && region !== name && region !== full) parts.push(region);
+    if (Number.isFinite(address.lat) && Number.isFinite(address.lng)) {
+      parts.push(`${Number(address.lat).toFixed(6)}, ${Number(address.lng).toFixed(6)}`);
+    }
+    return parts.join(' · ');
+  }
+
   function samePlanAddress(a, b) {
     if (!a || !b) return false;
     if ([a.lat, a.lng, b.lat, b.lng].every(Number.isFinite)) {
@@ -2508,13 +2523,18 @@
     }
 
     const name = address ? originLabel(address) : t('plan.addrOptSkip');
+    const detail = addressDetailLabel(address);
+    const nameForAi = detail ? `${name}（${detail}）` : name;
     const text = kind === 'depart'
+      ? t('plan.addrMsgDepart', { name: nameForAi })
+      : t('plan.addrMsgReturn', { name: nameForAi });
+    const displayContent = kind === 'depart'
       ? t('plan.addrMsgDepart', { name })
       : t('plan.addrMsgReturn', { name });
     planState.addressChoice = null;
     planState.addressPrompt = null;
     planState.addressStage = kind === 'depart' ? 'await-return' : 'done';
-    planState.messages.push({ role: 'user', content: text });
+    planState.messages.push({ role: 'user', content: text, displayContent, displayDetail: detail });
     planState.busy = true;
     storeDraft();
     renderNewJourney();
@@ -2566,7 +2586,12 @@
       text: planState.text,
       messages: planState.messages
         .filter((message) => !message.error)
-        .map((message) => ({ role: message.role, content: message.content })),
+        .map((message) => ({
+          role: message.role,
+          content: message.content,
+          displayContent: message.displayContent || '',
+          displayDetail: message.displayDetail || '',
+        })),
       items,
       departTime: depart,
       destination,
@@ -2642,9 +2667,12 @@
       }
       plan.messages.forEach((message, index) => {
         const isUser = message.role === 'user';
+        const bubble = message.displayDetail
+          ? `${esc(message.displayContent || message.content)}<span class="chat-addr-note">${esc(message.displayDetail)}</span>`
+          : esc(message.content);
         parts.push(`
           <div class="chat-msg ${isUser ? 'is-user' : 'is-assistant'}${message.error ? ' is-error' : ''}">
-            <div class="chat-bubble">${esc(message.content)}${
+            <div class="chat-bubble">${bubble}${
               message.error
                 ? `<button class="chat-retry link" type="button" data-action="plan-chat-retry">${t('common.retry')}</button>`
                 : ''
