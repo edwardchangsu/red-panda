@@ -193,10 +193,8 @@
 }
 
 .chat-messages-inner {
-  min-height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
 }
 
 .chat-empty {

@@ -2639,20 +2639,12 @@
       .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
   }
 
-  /** 选项面板替代输入框时，消息区底部要留出同样的高度，才能看到刚才的问题。 */
+  /** 选项面板替代输入框时，消息区底部要留出面板高度。 */
   function syncAddressPanelHeight() {
     const page = document.querySelector('.plan-chat-page.has-address-options');
     const panel = page?.querySelector('.chat-address-options');
-    const messages = page?.querySelector('#chat-messages');
-    const inner = messages?.querySelector('.chat-messages-inner');
-    if (!page || !panel || !messages || !inner) {
-      if (inner) inner.style.minHeight = '';
-      return;
-    }
+    if (!page || !panel) return;
     page.style.setProperty('--addr-panel-height', `${Math.ceil(panel.getBoundingClientRect().height)}px`);
-    const style = getComputedStyle(messages);
-    const padding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
-    inner.style.minHeight = `${Math.max(0, messages.clientHeight - padding)}px`;
   }
 
   function renderNewJourney() {
