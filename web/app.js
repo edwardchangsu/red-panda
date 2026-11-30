@@ -5456,9 +5456,12 @@
     positionDraftLayer();
     updateNavHeight();
     if (currentRouteName === 'new') {
-      // 宽屏时按用户偏好显示分屏，窄屏时不分屏
-      planState.splitView = planState.splitPreferred && window.innerWidth >= 700;
-      render();
+      // 宽屏时按用户偏好显示分屏，窄屏时不分屏；软键盘只改变高度，不能重建页面。
+      const nextSplit = planState.splitPreferred && window.innerWidth >= 700;
+      if (planState.splitView !== nextSplit) {
+        planState.splitView = nextSplit;
+        render();
+      }
     }
   });
 
