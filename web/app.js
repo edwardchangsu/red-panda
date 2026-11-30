@@ -2597,6 +2597,22 @@
       .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
   }
 
+  /** 选项面板替代输入框时，消息区底部要留出同样的高度，才能看到刚才的问题。 */
+  function syncAddressPanelHeight() {
+    const page = document.querySelector('.plan-chat-page.has-address-options');
+    const panel = page?.querySelector('.chat-address-options');
+    const messages = page?.querySelector('#chat-messages');
+    const inner = messages?.querySelector('.chat-messages-inner');
+    if (!page || !panel || !messages || !inner) {
+      if (inner) inner.style.minHeight = '';
+      return;
+    }
+    page.style.setProperty('--addr-panel-height', `${Math.ceil(panel.getBoundingClientRect().height)}px`);
+    const style = getComputedStyle(messages);
+    const padding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+    inner.style.minHeight = `${Math.max(0, messages.clientHeight - padding)}px`;
+  }
+
   function renderNewJourney() {
     const plan = planState;
     plan.splitView = plan.splitPreferred && window.innerWidth >= 700;
@@ -2634,10 +2650,6 @@
                 : ''
             }</div>
           </div>`);
-        // 地址选项只贴在最后一条正常 AI 回复下面，用户一回复就收起。
-        if (!isUser && !message.error && index === plan.messages.length - 1 && !plan.busy && plan.addressPrompt) {
-          parts.push(addressChoiceMarkup(plan.addressPrompt));
-        }
       });
       if (plan.busy) {
         parts.push(`
@@ -2713,14 +2725,18 @@
           </div>
         </div>
         <div class="plan-pages" id="plan-pages">
-          <section class="plan-page plan-chat-page" role="tabpanel" aria-label="${t('plan.tabChat')}">
-            <div class="chat-messages plan-edge-fade" id="chat-messages">${chatMarkup()}</div>
-            <form class="chat-composer" id="chat-form">
-              <textarea id="chat-input" rows="1" maxlength="500" placeholder="${placeholder}" aria-label="${t('plan.send')}" ${plan.busy || plan.addressPrompt ? 'disabled' : ''}></textarea>
-              <button class="chat-send" type="submit" aria-label="${t('plan.send')}" ${plan.busy || plan.addressPrompt ? 'disabled' : ''}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
-              </button>
-            </form>
+          <section class="plan-page plan-chat-page${plan.addressPrompt && !plan.busy ? ' has-address-options' : ''}" role="tabpanel" aria-label="${t('plan.tabChat')}">
+            <div class="chat-messages plan-edge-fade" id="chat-messages"><div class="chat-messages-inner">${chatMarkup()}</div></div>
+            ${
+              plan.addressPrompt && !plan.busy
+                ? addressChoiceMarkup(plan.addressPrompt)
+                : `<form class="chat-composer" id="chat-form">
+                    <textarea id="chat-input" rows="1" maxlength="500" placeholder="${placeholder}" aria-label="${t('plan.send')}" ${plan.busy ? 'disabled' : ''}></textarea>
+                    <button class="chat-send" type="submit" aria-label="${t('plan.send')}" ${plan.busy ? 'disabled' : ''}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+                    </button>
+                  </form>`
+            }
           </section>
           <section class="plan-page plan-trip-page" role="tabpanel" aria-label="${t('plan.tabTrip')}">
             <div class="plan-trip-scroll plan-edge-fade">
@@ -2736,6 +2752,8 @@
           </section>
         </div>
       </div>`;
+
+    syncAddressPanelHeight();
 
     const chatForm = document.getElementById('chat-form');
     const chatInput = document.getElementById('chat-input');
@@ -5350,6 +5368,7 @@
     const pages = document.getElementById('plan-pages');
     if (!pages) return;
     pages.scrollLeft = (planState.tab === 'trip' ? 1 : 0) * pages.clientWidth;
+    syncAddressPanelHeight();
   });
 
   window.__redPandaSystemBack = () => {
