@@ -2114,6 +2114,7 @@
         </div>
       </div>`;
     positionDraftLayer();
+    document.getElementById('draft-layer')?.addEventListener('scroll', syncDraftFade, { passive: true });
   }
 
   function openDraftOverlay() {
@@ -2165,6 +2166,18 @@
     // 允许列表使用到状态栏以下的可用范围，避免浮层顶部钻到状态栏里。
     const topSafe = Math.max(0, document.getElementById('app')?.getBoundingClientRect().top || 0);
     layer.style.maxHeight = `${Math.max(120, Math.round(window.innerHeight - bottom - topSafe))}px`;
+    syncDraftFade();
+  }
+
+  /** 只给真正被截断的上下边缘加渐隐，短列表不淡化。 */
+  function syncDraftFade() {
+    const layer = document.getElementById('draft-layer');
+    if (!layer || layer.hidden) return;
+    const overflow = Math.max(0, layer.scrollHeight - layer.clientHeight);
+    const top = Math.min(28, layer.scrollTop);
+    const bottom = Math.min(28, overflow - layer.scrollTop);
+    layer.style.setProperty('--draft-fade-top', `${top > 0 ? top : 0}px`);
+    layer.style.setProperty('--draft-fade-bottom', `${bottom > 0 ? bottom : 0}px`);
   }
 
   function refreshDraftList() {
@@ -2179,6 +2192,7 @@
       closeDraftOverlay();
       return;
     }
+    requestAnimationFrame(syncDraftFade);
     if (expandedDraftId) {
       const escaped =
         typeof CSS !== 'undefined' && CSS.escape

@@ -686,6 +686,8 @@ img.seal {
 }
 
 .draft-layer {
+  --draft-fade-top: 0px;
+  --draft-fade-bottom: 0px;
   position: fixed;
   left: 0;
   right: 0;
@@ -703,6 +705,21 @@ img.seal {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
+  /* 只有被滚动截断的一侧才渐隐，内容没超出时保持原样 */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--draft-fade-top),
+    #000 calc(100% - var(--draft-fade-bottom)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--draft-fade-top),
+    #000 calc(100% - var(--draft-fade-bottom)),
+    transparent 100%
+  );
   animation: draft-veil-in 0.28s ease both;
 }
 
