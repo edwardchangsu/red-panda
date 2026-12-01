@@ -20,8 +20,8 @@
   }
 
   .screen-scroll {
-    height: calc(100vh - 56px - var(--top-inset));
-    height: calc(100dvh - 56px - var(--top-inset));
+    height: calc(100vh - 56px);
+    height: calc(100dvh - 56px);
   }
 
   .app-nav {

@@ -1289,19 +1289,11 @@
     const scrollable = overflow > 2;
     screen.classList.toggle('screen-edge-fade', scrollable);
     if (!scrollable) {
-      screen.style.setProperty('--screen-fade-top', '0px');
-      screen.style.setProperty('--screen-fade-top-start', '0px');
       screen.style.setProperty('--screen-fade-bottom', '0px');
       return;
     }
-    // 有吸顶标题栏时，标题栏本身保持清晰，只让正文在它下面渐隐。
-    const topbar = screen.querySelector('.topbar');
-    const headerHeight = topbar ? Math.round(topbar.getBoundingClientRect().height) : 0;
-    const top = Math.min(SCREEN_FADE, Math.max(0, screen.scrollTop));
+    // 顶部固定从通知栏处淡入；只有底部随滚动位置变化。
     const bottom = Math.min(SCREEN_FADE, Math.max(0, overflow - screen.scrollTop));
-    const topStart = top > 0 ? headerHeight : 0;
-    screen.style.setProperty('--screen-fade-top-start', `${topStart}px`);
-    screen.style.setProperty('--screen-fade-top', `${top}px`);
     screen.style.setProperty('--screen-fade-bottom', `${bottom}px`);
   }
 
