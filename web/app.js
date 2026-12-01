@@ -181,14 +181,13 @@
 
   function setThemeMode(mode) {
     if (!THEME_MODES.includes(mode) || mode === getThemeMode()) return;
-    const scrollX = window.scrollX;
-    const scrollY = window.scrollY;
+    const scroll = captureScrollPosition();
     const focusedMode = document.activeElement?.dataset?.themeChoice || '';
     localStorage.setItem(STORAGE.theme, mode);
     applyTheme();
     // 主题切换只换配色，不需要播放页面入场动画，也不应该丢失滚动位置。
     render({ animate: false });
-    window.scrollTo(scrollX, scrollY);
+    restoreScrollPosition(scroll);
     if (focusedMode) {
       app.querySelector(`[data-theme-choice="${focusedMode}"]`)?.focus({ preventScroll: true });
     }
@@ -216,8 +215,7 @@
 
   function setLocale(locale) {
     if (!LOCALE_KEYS.includes(locale) || locale === getLocale()) return;
-    const scrollX = window.scrollX;
-    const scrollY = window.scrollY;
+    const scroll = captureScrollPosition();
     const focusedLang = document.activeElement?.dataset?.lang || '';
     currentLocale = locale;
     localStorage.setItem(STORAGE.lang, locale);
@@ -233,7 +231,7 @@
     // 语言切换只是换一套文案，不需要播放页面入场动画，也不应该丢失滚动位置。
     render({ animate: false });
     renderInlineConfirm();
-    window.scrollTo(scrollX, scrollY);
+    restoreScrollPosition(scroll);
     if (focusedLang) {
       app.querySelector(`[data-lang="${focusedLang}"]`)?.focus({ preventScroll: true });
     }
@@ -320,13 +318,12 @@
     }
     const next = normalizeRegionPreferences(desired, getLocale());
     if (next[key] === current[key]) return;
-    const scrollX = window.scrollX;
-    const scrollY = window.scrollY;
+    const scroll = captureScrollPosition();
     saveRegionPreferences(next);
     // Region choices only change display formatting, so redraw without the
     // page entrance animation and keep the current scroll position.
     render({ animate: false });
-    window.scrollTo(scrollX, scrollY);
+    restoreScrollPosition(scroll);
     const selector = {
       dateFormat: '[data-region-date].is-selected',
       timeFormat: '[data-region-time].is-selected',
@@ -1274,6 +1271,86 @@
       </div>`;
   }
 
+  // ---- page edge fade -----------------------------------------------------
+
+  const SCREEN_FADE = 28;
+  let fadeScreen = null;
+  let screenResizeObserver = null;
+
+  function activeScreen() {
+    return app.querySelector(':scope > .screen');
+  }
+
+  /** 只给真正被截断的上下边缘加渐隐；短页面保持原样。 */
+  function syncScreenFade() {
+    const screen = fadeScreen;
+    if (!screen) return;
+    const overflow = Math.max(0, screen.scrollHeight - screen.clientHeight);
+    const scrollable = overflow > 2;
+    screen.classList.toggle('screen-edge-fade', scrollable);
+    if (!scrollable) {
+      screen.style.setProperty('--screen-fade-top', '0px');
+      screen.style.setProperty('--screen-fade-top-start', '0px');
+      screen.style.setProperty('--screen-fade-bottom', '0px');
+      return;
+    }
+    // 有吸顶标题栏时，标题栏本身保持清晰，只让正文在它下面渐隐。
+    const topbar = screen.querySelector('.topbar');
+    const headerHeight = topbar ? Math.round(topbar.getBoundingClientRect().height) : 0;
+    const top = Math.min(SCREEN_FADE, Math.max(0, screen.scrollTop));
+    const bottom = Math.min(SCREEN_FADE, Math.max(0, overflow - screen.scrollTop));
+    const topStart = top > 0 ? headerHeight : 0;
+    screen.style.setProperty('--screen-fade-top-start', `${topStart}px`);
+    screen.style.setProperty('--screen-fade-top', `${top}px`);
+    screen.style.setProperty('--screen-fade-bottom', `${bottom}px`);
+  }
+
+  function bindScreenFade(screen) {
+    if (screen === fadeScreen) return;
+    if (fadeScreen) {
+      fadeScreen.removeEventListener('scroll', syncScreenFade);
+      fadeScreen.classList.remove('screen-scroll', 'screen-edge-fade');
+    }
+    if (screenResizeObserver) {
+      screenResizeObserver.disconnect();
+      screenResizeObserver = null;
+    }
+    fadeScreen = null;
+    // 登录、加载和创建旅程页有自己的布局，保持原样。
+    if (!screen || screen.matches('.auth-screen, .center-screen, .plan-screen')) return;
+    fadeScreen = screen;
+    screen.classList.add('screen-scroll');
+    screen.addEventListener('scroll', syncScreenFade, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') {
+      screenResizeObserver = new ResizeObserver(syncScreenFade);
+      for (const child of screen.children) screenResizeObserver.observe(child);
+    }
+  }
+
+  function applyScreenFade() {
+    bindScreenFade(activeScreen());
+    syncScreenFade();
+  }
+
+  function captureScrollPosition() {
+    return {
+      x: window.scrollX,
+      y: window.scrollY,
+      screenTop: (fadeScreen || activeScreen())?.scrollTop || 0,
+    };
+  }
+
+  function restoreScrollPosition(position) {
+    if (!position) return;
+    applyScreenFade();
+    window.scrollTo(position.x || 0, position.y || 0);
+    if (fadeScreen) fadeScreen.scrollTop = position.screenTop || 0;
+    syncScreenFade();
+  }
+
+  // 直接调用 renderSettings() 等函数也会替换页面，统一在下一帧补上渐隐。
+  new MutationObserver(() => requestAnimationFrame(applyScreenFade)).observe(app, { childList: true });
+
   // ---- rendering ----------------------------------------------------------
 
   function render({ animate = true } = {}) {
@@ -1410,6 +1487,7 @@
     renderDraftOverlay();
     // 离线提示条独立于页面内容，重新渲染时保持显示状态。
     renderConnectionBanner();
+    applyScreenFade();
   }
 
   function renderSetup() {
@@ -3995,7 +4073,10 @@
     if (!page || !status) return;
     let startY = null;
     let armed = false;
-    const atTop = () => window.scrollY <= 0 && document.documentElement.scrollTop <= 0;
+    const atTop = () => {
+      const screen = page.closest('.screen');
+      return screen ? screen.scrollTop <= 0 : window.scrollY <= 0 && document.documentElement.scrollTop <= 0;
+    };
     page.addEventListener('touchstart', (event) => {
       if (!atTop() || event.target.closest('input,button,textarea,select')) { startY = null; return; }
       startY = event.touches[0]?.clientY ?? null;
@@ -4139,7 +4220,7 @@
     resendEmailButton?.addEventListener('click', async () => {
       const email = state.user?.pendingEmail;
       if (!email) return;
-      const scrollY = window.scrollY;
+      const scroll = captureScrollPosition();
       setBusy(resendEmailButton, true, t('pending.sending'));
       try {
         if (!(await ensureServer())) return;
@@ -4148,7 +4229,7 @@
         cacheUser(state.user);
         toast(t('settings.emailResentToast'));
         renderSettings();
-        window.scrollTo(0, scrollY);
+        restoreScrollPosition(scroll);
       } catch (error) {
         toast(error.message, 'error');
       } finally {
@@ -5012,7 +5093,7 @@
       resetPasswordButton.addEventListener('click', async () => {
         const email = state.user?.email;
         if (!email) return;
-        const scrollY = window.scrollY;
+        const scroll = captureScrollPosition();
         setBusy(resetPasswordButton, true, t('forgot.sending'));
         try {
           if (!(await ensureServer())) { setBusy(button, false); return; }
@@ -5024,7 +5105,7 @@
           cacheUser(state.user);
           toast(t('forgot.sent'));
           renderSettings();
-          window.scrollTo(0, scrollY);
+          restoreScrollPosition(scroll);
         } catch (error) {
           toast(error.message, 'error');
         } finally {
@@ -5714,6 +5795,7 @@
   window.addEventListener('resize', () => {
     positionDraftLayer();
     updateNavHeight();
+    syncScreenFade();
     if (currentRouteName === 'new') {
       // 宽屏时按用户偏好显示分屏，窄屏时不分屏；软键盘只改变高度，不能重建页面。
       const nextSplit = planState.splitPreferred && window.innerWidth >= 700;

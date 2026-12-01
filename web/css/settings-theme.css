@@ -19,6 +19,11 @@
     min-height: calc(100dvh - 56px - var(--top-inset));
   }
 
+  .screen-scroll {
+    height: calc(100vh - 56px - var(--top-inset));
+    height: calc(100dvh - 56px - var(--top-inset));
+  }
+
   .app-nav {
     bottom: 28px;
   }

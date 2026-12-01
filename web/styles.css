@@ -217,6 +217,50 @@ code {
   overflow-y: auto;
 }
 
+/* 普通页面自己滚动：状态栏以下铺满视口，底部导航栏之外由遮罩渐隐。 */
+.screen-scroll {
+  height: calc(100vh - var(--top-inset));
+  height: calc(100dvh - var(--top-inset));
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 长页面滚到上下边缘时渐隐；JS 只给真正被截断的一侧加宽渐变。 */
+.screen-edge-fade {
+  --screen-fade-top-start: 0px;
+  --screen-fade-top: 0px;
+  --screen-fade-bottom: 0px;
+  --screen-nav-h: var(--nav-h, 0px);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 var(--screen-fade-top-start),
+    transparent calc(var(--screen-fade-top-start) + var(--screen-fade-top)),
+    #000 calc(var(--screen-fade-top-start) + var(--screen-fade-top)),
+    #000 calc(100% - var(--screen-nav-h) - var(--screen-fade-bottom)),
+    transparent calc(100% - var(--screen-nav-h)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 var(--screen-fade-top-start),
+    transparent calc(var(--screen-fade-top-start) + var(--screen-fade-top)),
+    #000 calc(var(--screen-fade-top-start) + var(--screen-fade-top)),
+    #000 calc(100% - var(--screen-nav-h) - var(--screen-fade-bottom)),
+    transparent calc(100% - var(--screen-nav-h)),
+    transparent 100%
+  );
+}
+
+/* 地图选点等全屏浮层不受页面边缘渐隐影响。 */
+.screen-scroll:has(.origin-picker:not([hidden])) {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
 /* ---- language switch ---------------------------------------------------- */
 
 .lang-switch {
@@ -416,7 +460,8 @@ img.seal {
 
 .topbar {
   position: sticky;
-  top: var(--top-inset);
+  /* 页面自身是滚动容器，顶部栏贴着状态栏下方的页面顶边。 */
+  top: 0;
   z-index: 20;
   display: flex;
   align-items: center;
