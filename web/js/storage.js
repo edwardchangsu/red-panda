@@ -95,7 +95,9 @@
    * future browser shells share one portable storage format. Each account gets
    * its own database so two people sharing a device never see each other's trips.
    */
-  function createLocalStorage({ getUser, getLocale, applySavedLocale, t, ApiError }) {
+  const REGION_FIELDS = ['timeFormat', 'currency', 'groupSeparator', 'decimalSeparator'];
+
+  function createLocalStorage({ getUser, getLocale, applySavedLocale, applySavedRegion, t, ApiError }) {
     const localDbCache = new Map();
     const mediaObjectUrls = new Map();
 
@@ -258,9 +260,13 @@
         locale: saved.locale || '',
         usualOrigin: saved.usualOrigin || [],
       };
+      for (const field of REGION_FIELDS) profile[field] = saved[field] || '';
       await storePut('settings', profile);
       if (profile.locale && applySavedLocale) {
         applySavedLocale(profile.locale);
+      }
+      if (applySavedRegion) {
+        applySavedRegion(profile);
       }
       return {
         ...user,
@@ -399,6 +405,14 @@
         existing.usualOrigin = body.origins;
         await storePut('settings', existing);
         return { usualOrigin: body.origins };
+      }
+      if (p === '/api/me/region' && method === 'PUT') {
+        const existing = (await storeAll('settings')).find((item) => item.id === 'profile') || { id: 'profile' };
+        for (const field of REGION_FIELDS) {
+          if (body[field] !== undefined) existing[field] = body[field];
+        }
+        await storePut('settings', existing);
+        return {};
       }
       return null;
     }

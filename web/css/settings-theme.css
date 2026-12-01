@@ -104,6 +104,22 @@
 .language-radio{width:20px;height:20px;border:2px solid var(--line-strong);border-radius:50%;display:grid;place-items:center}
 .language-choice.is-selected .language-radio{border-color:var(--seal)}
 .language-choice.is-selected .language-radio::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--seal)}
+.region-panel{display:grid;gap:22px;padding:4px 0 10px}
+.region-section{display:grid;gap:10px}
+.region-section+.region-section{padding-top:20px;border-top:1px solid var(--line)}
+.region-section .settings-group-heading{margin:0}
+.region-number-row{display:grid;gap:8px}
+.region-number-row+.region-number-row{margin-top:10px}
+.region-number-label{color:var(--muted);font-size:13px;font-weight:600}
+.region-choice-list{border-radius:14px}
+.region-number-row .region-choice{flex:1;justify-content:center;min-height:46px;border-bottom:0;font-size:14px}
+.region-number-row .region-choice+.region-choice{border-left:1px solid var(--line)}
+.region-number-row .language-choice-list{display:flex}
+.region-number-row .language-radio{display:none}
+.region-preview{display:grid;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--paper-deep)}
+.region-preview .settings-group-heading{margin:0 0 6px;font-size:13px;color:var(--muted);letter-spacing:0}
+.region-preview-row{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:5px 0;font-size:13px;color:var(--ink-soft)}
+.region-preview-row strong{color:var(--ink);font-size:14px;font-weight:600;text-align:right;overflow-wrap:anywhere}
 .settings-detail.account-security-page{padding-top:12px}
 .account-settings-group{padding:15px 0 22px;margin:0 0 10px;border-bottom:1px solid var(--line)}
 .account-settings-group:last-child{border-bottom:0}

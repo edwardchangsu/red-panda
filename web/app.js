@@ -7,6 +7,10 @@
     user: 'red-panda.user',
     lang: 'red-panda.lang',
     theme: 'red-panda.theme',
+    timeFormat: 'red-panda.time-format',
+    currency: 'red-panda.currency',
+    groupSeparator: 'red-panda.group-separator',
+    decimalSeparator: 'red-panda.decimal-separator',
     drafts: 'red-panda.drafts',
     mapProvider: 'red-panda.map-provider',
   };
@@ -54,6 +58,19 @@
   } = window.RedPandaI18n;
 
   const {
+    normalizePreferences: normalizeRegionPreferences,
+    formatCurrency: formatRegionCurrency,
+    formatDateTime: formatRegionDateTime,
+  } = window.RedPandaRegion;
+
+  const REGION_STORAGE_KEYS = {
+    timeFormat: STORAGE.timeFormat,
+    currency: STORAGE.currency,
+    groupSeparator: STORAGE.groupSeparator,
+    decimalSeparator: STORAGE.decimalSeparator,
+  };
+
+  const {
     formatBytes,
     byteSize,
     formatBackupFilename,
@@ -83,6 +100,7 @@
         applyDocumentLocale();
       }
     },
+    applySavedRegion: (savedProfile) => applySavedRegionFromProfile(savedProfile),
     t: (key, vars) => t(key, vars),
     ApiError,
   });
@@ -255,6 +273,125 @@
       </div>`;
   }
 
+  // ---- language & region --------------------------------------------------
+
+  function getRegionPrefs() {
+    const stored = {};
+    for (const [key, storageKey] of Object.entries(REGION_STORAGE_KEYS)) {
+      const value = localStorage.getItem(storageKey);
+      if (value) stored[key] = value;
+    }
+    // Missing values follow the current interface language; explicit choices
+    // are never overwritten when the user switches languages.
+    return normalizeRegionPreferences(stored, getLocale());
+  }
+
+  function applySavedRegionFromProfile(profile) {
+    if (!profile) return;
+    for (const [key, storageKey] of Object.entries(REGION_STORAGE_KEYS)) {
+      const saved = profile[key];
+      if (!localStorage.getItem(storageKey) && saved) localStorage.setItem(storageKey, saved);
+    }
+  }
+
+  function saveRegionPreferences(prefs) {
+    for (const [key, storageKey] of Object.entries(REGION_STORAGE_KEYS)) {
+      localStorage.setItem(storageKey, prefs[key]);
+    }
+    if (state.token && state.user) {
+      api('/api/me/region', { method: 'PUT', body: prefs }).catch(() => {});
+    }
+  }
+
+  function setRegionPreference(key, value) {
+    if (!Object.prototype.hasOwnProperty.call(REGION_STORAGE_KEYS, key)) return;
+    const current = getRegionPrefs();
+    const desired = { ...current, [key]: value };
+    // Whichever control the user just touched wins; move the other role to the
+    // alternative symbol so grouping and decimals stay distinguishable.
+    if (key === 'groupSeparator' && desired.groupSeparator === current.decimalSeparator) {
+      desired.decimalSeparator = value === ',' ? '.' : ',';
+    }
+    if (key === 'decimalSeparator' && desired.decimalSeparator === current.groupSeparator) {
+      desired.groupSeparator = value === ',' ? '.' : ',';
+    }
+    const next = normalizeRegionPreferences(desired, getLocale());
+    if (next[key] === current[key]) return;
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
+    saveRegionPreferences(next);
+    // Region choices only change display formatting, so redraw without the
+    // page entrance animation and keep the current scroll position.
+    render({ animate: false });
+    window.scrollTo(scrollX, scrollY);
+    const selector = {
+      timeFormat: '[data-region-time].is-selected',
+      currency: '[data-region-currency].is-selected',
+      groupSeparator: '[data-region-group].is-selected',
+      decimalSeparator: '[data-region-decimal].is-selected',
+    }[key];
+    app.querySelector(selector)?.focus({ preventScroll: true });
+  }
+
+  function regionChoiceList(attribute, title, active, options) {
+    return `
+      <div class="language-choice-list region-choice-list" role="radiogroup" aria-label="${esc(title)}">
+        ${options.map(([value, label]) => `<button type="button" class="language-choice${value === active ? ' is-selected' : ''}" data-region-${attribute}="${esc(value)}" role="radio" aria-checked="${value === active}"><span class="language-choice-name">${label}</span><span class="language-radio" aria-hidden="true"></span></button>`).join('')}
+      </div>`;
+  }
+
+  function regionSettingsPanel() {
+    const prefs = getRegionPrefs();
+    const locale = I18N[getLocale()].dateLocale;
+    const sampleDate = new Date(2026, 11, 1, 15, 45);
+    const previewDateTime = formatRegionDateTime(sampleDate, { locale, timeFormat: prefs.timeFormat });
+    const previewAmount = formatRegionCurrency(1234567.89, { ...prefs, locale });
+    return `
+      <section class="card panel settings-choice-panel region-panel">
+        <div class="region-section">
+          <h2 class="settings-group-heading">${esc(t('settings.regionLanguageTitle'))}</h2>
+          ${languageSwitcher()}
+        </div>
+        <div class="region-section">
+          <h2 class="settings-group-heading">${esc(t('settings.regionTimeFormatTitle'))}</h2>
+          ${regionChoiceList('time', t('settings.regionTimeFormatTitle'), prefs.timeFormat, [
+            ['24h', esc(t('settings.regionTimeFormat24'))],
+            ['12h', esc(t('settings.regionTimeFormat12'))],
+          ])}
+        </div>
+        <div class="region-section">
+          <h2 class="settings-group-heading">${esc(t('settings.regionCurrencyTitle'))}</h2>
+          ${regionChoiceList('currency', t('settings.regionCurrencyTitle'), prefs.currency, [
+            ['CNY', esc(t('settings.regionCurrencyCny'))],
+            ['EUR', esc(t('settings.regionCurrencyEur'))],
+            ['USD', esc(t('settings.regionCurrencyUsd'))],
+          ])}
+        </div>
+        <div class="region-section">
+          <h2 class="settings-group-heading">${esc(t('settings.regionNumberTitle'))}</h2>
+          <div class="region-number-row">
+            <span class="region-number-label">${esc(t('settings.regionGroupSeparatorTitle'))}</span>
+            ${regionChoiceList('group', t('settings.regionGroupSeparatorTitle'), prefs.groupSeparator, [
+              [',', esc(t('settings.regionSeparatorComma'))],
+              ['.', esc(t('settings.regionSeparatorDot'))],
+            ])}
+          </div>
+          <div class="region-number-row">
+            <span class="region-number-label">${esc(t('settings.regionDecimalSeparatorTitle'))}</span>
+            ${regionChoiceList('decimal', t('settings.regionDecimalSeparatorTitle'), prefs.decimalSeparator, [
+              [',', esc(t('settings.regionSeparatorComma'))],
+              ['.', esc(t('settings.regionSeparatorDot'))],
+            ])}
+          </div>
+        </div>
+        <div class="region-preview" role="group" aria-label="${esc(t('settings.regionPreviewTitle'))}">
+          <h2 class="settings-group-heading">${esc(t('settings.regionPreviewTitle'))}</h2>
+          <div class="region-preview-row"><span>${esc(t('settings.regionPreviewDateTime'))}</span><strong>${esc(previewDateTime)}</strong></div>
+          <div class="region-preview-row"><span>${esc(t('settings.regionPreviewAmount'))}</span><strong>${esc(previewAmount)}</strong></div>
+        </div>
+      </section>`;
+  }
+
   // ---- utilities ----------------------------------------------------------
 
   function esc(value) {
@@ -280,13 +417,9 @@
     if (!iso) return '—';
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return '—';
-    return date.toLocaleString(I18N[getLocale()].dateLocale, {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
+    return formatRegionDateTime(date, {
+      locale: I18N[getLocale()].dateLocale,
+      timeFormat: getRegionPrefs().timeFormat,
     });
   }
 
@@ -525,7 +658,7 @@
   async function api(path, options = {}) {
     const { method = 'GET', body, auth = true, timeout = 30000, raw = false, contentType = '' } = options;
     const pathname = path.split('?')[0];
-    if (/^\/api\/(journeys|memories)(\/|$)/.test(pathname) || ['/api/me/profile', '/api/me/locale', '/api/me/usual-origin'].includes(pathname)) {
+    if (/^\/api\/(journeys|memories)(\/|$)/.test(pathname) || ['/api/me/profile', '/api/me/locale', '/api/me/usual-origin', '/api/me/region'].includes(pathname)) {
       const local = await localDataApi(path, options);
       if (local !== null) return local;
     }
@@ -3915,7 +4048,7 @@
         <main class="page settings-page settings-detail${section === 'account-security' ? ' account-security-page' : ''}${section === 'about' ? ' about-page' : ''}">
           ${emailChangedNotice ? `<div class="email-updated-banner" role="status"><strong>${t('settings.emailUpdated')}</strong><span>${t('settings.emailUpdatedShort')}</span></div>` : ''}
           ${section === 'account-security' ? `<div class="account-refresh-status" id="account-refresh-status" role="status" hidden></div>` : ''}
-          ${panel('language', `<section class="card panel settings-choice-panel"><div class="lang-panel">${languageSwitcher()}</div></section>`)}
+          ${panel('language', regionSettingsPanel())}
           ${panel('theme', `<section class="card panel settings-choice-panel theme-panel">${themeSwitcher()}</section>`)}
           ${panel('origin', `<section class="card panel origin-panel">
             <div id="origin-list" class="origin-address-list"></div>
@@ -4936,6 +5069,15 @@
     const themeTarget = event.target.closest('[data-theme-choice]');
     if (themeTarget) {
       setThemeMode(themeTarget.dataset.themeChoice);
+      return;
+    }
+    const regionTarget = event.target.closest('[data-region-time],[data-region-currency],[data-region-group],[data-region-decimal]');
+    if (regionTarget) {
+      const { regionTime, regionCurrency, regionGroup, regionDecimal } = regionTarget.dataset;
+      if (regionTime !== undefined) setRegionPreference('timeFormat', regionTime);
+      else if (regionCurrency !== undefined) setRegionPreference('currency', regionCurrency);
+      else if (regionGroup !== undefined) setRegionPreference('groupSeparator', regionGroup);
+      else if (regionDecimal !== undefined) setRegionPreference('decimalSeparator', regionDecimal);
       return;
     }
     const target = event.target.closest('[data-action]');

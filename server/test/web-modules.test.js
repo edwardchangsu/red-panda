@@ -10,6 +10,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = path.resolve(HERE, '..', '..', 'web');
 
 const i18n = require(path.join(WEB_DIR, 'js', 'i18n.js'));
+const region = require(path.join(WEB_DIR, 'js', 'region.js'));
 const storage = require(path.join(WEB_DIR, 'js', 'storage.js'));
 const media = require(path.join(WEB_DIR, 'js', 'media.js'));
 const backup = require(path.join(WEB_DIR, 'js', 'backup.js'));
@@ -44,6 +45,52 @@ test('前端三语词典 zh / en / de 所有文案键完全对齐', () => {
     i18n.formatTranslation('en', 'backup.storageUsage', { used: '12.0 MB', quota: '100.0 MB', percent: 12 }),
     '12.0 MB used of ~100.0 MB (12%)',
   );
+});
+
+test('语言与地区偏好按语言取默认值并正确格式化数字、货币与时间', () => {
+  assert.deepEqual(region.defaultsForLocale('de'), {
+    timeFormat: '24h',
+    currency: 'EUR',
+    groupSeparator: '.',
+    decimalSeparator: ',',
+  });
+  assert.equal(region.defaultsForLocale('zh').currency, 'CNY');
+  assert.equal(region.defaultsForLocale('en').currency, 'USD');
+
+  const german = region.normalizePreferences({
+    timeFormat: '12h',
+    currency: 'EUR',
+    groupSeparator: '.',
+    decimalSeparator: ',',
+  }, 'de');
+  assert.deepEqual(german, {
+    timeFormat: '12h',
+    currency: 'EUR',
+    groupSeparator: '.',
+    decimalSeparator: ',',
+  });
+
+  // A raw conflict keeps the decimal point and moves grouping to the alternative.
+  const conflict = region.normalizePreferences({ groupSeparator: ',', decimalSeparator: ',' }, 'en');
+  assert.equal(conflict.groupSeparator, '.');
+  assert.equal(conflict.decimalSeparator, ',');
+  assert.deepEqual(region.normalizePreferences({ timeFormat: 'invalid', currency: 'GBP' }, 'zh'), {
+    timeFormat: '24h',
+    currency: 'CNY',
+    groupSeparator: ',',
+    decimalSeparator: '.',
+  });
+
+  assert.equal(region.formatNumber(1234567.89, { groupSeparator: ',', decimalSeparator: '.' }), '1,234,567.89');
+  assert.equal(region.formatNumber(1234567.89, { groupSeparator: '.', decimalSeparator: ',' }), '1.234.567,89');
+  assert.equal(region.formatCurrency(1234.5, { currency: 'CNY', groupSeparator: ',', decimalSeparator: '.' }), '¥1,234.50');
+  assert.equal(region.formatCurrency(1234.5, { currency: 'USD', groupSeparator: ',', decimalSeparator: '.' }), '$1,234.50');
+  assert.equal(region.formatCurrency(1234.5, { currency: 'EUR', groupSeparator: '.', decimalSeparator: ',' }), '1.234,50\u00a0€');
+
+  const sample = new Date(2026, 11, 1, 15, 45);
+  assert.match(region.formatDateTime(sample, { locale: 'en-US', timeFormat: '12h' }), /03:45\s*PM/);
+  assert.match(region.formatDateTime(sample, { locale: 'en-US', timeFormat: '24h' }), /15:45/);
+  assert.doesNotMatch(region.formatDateTime(sample, { locale: 'en-US', timeFormat: '24h' }), /AM|PM/);
 });
 
 test('前端本地存储模块按账号隔离数据库名并归一化行程计划', () => {
