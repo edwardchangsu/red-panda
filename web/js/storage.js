@@ -95,7 +95,7 @@
    * future browser shells share one portable storage format. Each account gets
    * its own database so two people sharing a device never see each other's trips.
    */
-  const REGION_FIELDS = ['timeFormat', 'currency', 'groupSeparator', 'decimalSeparator'];
+  const REGION_FIELDS = ['dateFormat', 'timeFormat', 'currency', 'groupSeparator', 'decimalSeparator'];
 
   function createLocalStorage({ getUser, getLocale, applySavedLocale, applySavedRegion, t, ApiError }) {
     const localDbCache = new Map();

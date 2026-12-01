@@ -47,8 +47,9 @@ test('前端三语词典 zh / en / de 所有文案键完全对齐', () => {
   );
 });
 
-test('语言与地区偏好按语言取默认值并正确格式化数字、货币与时间', () => {
+test('语言与地区偏好按语言取默认值并正确格式化日期、时间、数字与货币', () => {
   assert.deepEqual(region.defaultsForLocale('de'), {
+    dateFormat: 'locale',
     timeFormat: '24h',
     currency: 'EUR',
     groupSeparator: '.',
@@ -58,12 +59,14 @@ test('语言与地区偏好按语言取默认值并正确格式化数字、货�
   assert.equal(region.defaultsForLocale('en').currency, 'USD');
 
   const german = region.normalizePreferences({
+    dateFormat: 'dmy',
     timeFormat: '12h',
     currency: 'EUR',
     groupSeparator: '.',
     decimalSeparator: ',',
   }, 'de');
   assert.deepEqual(german, {
+    dateFormat: 'dmy',
     timeFormat: '12h',
     currency: 'EUR',
     groupSeparator: '.',
@@ -74,7 +77,8 @@ test('语言与地区偏好按语言取默认值并正确格式化数字、货�
   const conflict = region.normalizePreferences({ groupSeparator: ',', decimalSeparator: ',' }, 'en');
   assert.equal(conflict.groupSeparator, '.');
   assert.equal(conflict.decimalSeparator, ',');
-  assert.deepEqual(region.normalizePreferences({ timeFormat: 'invalid', currency: 'GBP' }, 'zh'), {
+  assert.deepEqual(region.normalizePreferences({ dateFormat: 'iso', timeFormat: 'invalid', currency: 'GBP' }, 'zh'), {
+    dateFormat: 'locale',
     timeFormat: '24h',
     currency: 'CNY',
     groupSeparator: ',',
@@ -88,9 +92,15 @@ test('语言与地区偏好按语言取默认值并正确格式化数字、货�
   assert.equal(region.formatCurrency(1234.5, { currency: 'EUR', groupSeparator: '.', decimalSeparator: ',' }), '1.234,50\u00a0€');
 
   const sample = new Date(2026, 11, 1, 15, 45);
+  assert.match(region.formatDate(sample, { locale: 'en-US', dateFormat: 'locale' }), /December 1, 2026/);
+  assert.equal(region.formatDate(sample, { locale: 'en-US', dateFormat: 'ymd' }), '2026/12/01');
+  assert.equal(region.formatDate(sample, { locale: 'en-US', dateFormat: 'dmy' }), '01/12/2026');
+  assert.equal(region.formatDate(sample, { locale: 'en-US', dateFormat: 'mdy' }), '12/01/2026');
   assert.match(region.formatDateTime(sample, { locale: 'en-US', timeFormat: '12h' }), /03:45\s*PM/);
   assert.match(region.formatDateTime(sample, { locale: 'en-US', timeFormat: '24h' }), /15:45/);
   assert.doesNotMatch(region.formatDateTime(sample, { locale: 'en-US', timeFormat: '24h' }), /AM|PM/);
+  assert.equal(region.formatDateTime(sample, { locale: 'en-US', dateFormat: 'ymd', timeFormat: '24h' }), '2026/12/01 15:45');
+  assert.match(region.formatDateTime(sample, { locale: 'en-US', dateFormat: 'dmy', timeFormat: '12h' }), /^01\/12\/2026 03:45\s*PM$/);
 });
 
 test('前端本地存储模块按账号隔离数据库名并归一化行程计划', () => {

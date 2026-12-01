@@ -7,6 +7,7 @@
     user: 'red-panda.user',
     lang: 'red-panda.lang',
     theme: 'red-panda.theme',
+    dateFormat: 'red-panda.date-format',
     timeFormat: 'red-panda.time-format',
     currency: 'red-panda.currency',
     groupSeparator: 'red-panda.group-separator',
@@ -60,10 +61,12 @@
   const {
     normalizePreferences: normalizeRegionPreferences,
     formatCurrency: formatRegionCurrency,
+    formatDate: formatRegionDate,
     formatDateTime: formatRegionDateTime,
   } = window.RedPandaRegion;
 
   const REGION_STORAGE_KEYS = {
+    dateFormat: STORAGE.dateFormat,
     timeFormat: STORAGE.timeFormat,
     currency: STORAGE.currency,
     groupSeparator: STORAGE.groupSeparator,
@@ -325,6 +328,7 @@
     render({ animate: false });
     window.scrollTo(scrollX, scrollY);
     const selector = {
+      dateFormat: '[data-region-date].is-selected',
       timeFormat: '[data-region-time].is-selected',
       currency: '[data-region-currency].is-selected',
       groupSeparator: '[data-region-group].is-selected',
@@ -344,13 +348,26 @@
     const prefs = getRegionPrefs();
     const locale = I18N[getLocale()].dateLocale;
     const sampleDate = new Date(2026, 11, 1, 15, 45);
-    const previewDateTime = formatRegionDateTime(sampleDate, { locale, timeFormat: prefs.timeFormat });
+    const previewDateTime = formatRegionDateTime(sampleDate, {
+      locale,
+      dateFormat: prefs.dateFormat,
+      timeFormat: prefs.timeFormat,
+    });
     const previewAmount = formatRegionCurrency(1234567.89, { ...prefs, locale });
     return `
       <section class="card panel settings-choice-panel region-panel">
         <div class="region-section">
           <h2 class="settings-group-heading">${esc(t('settings.regionLanguageTitle'))}</h2>
           ${languageSwitcher()}
+        </div>
+        <div class="region-section">
+          <h2 class="settings-group-heading">${esc(t('settings.regionDateFormatTitle'))}</h2>
+          ${regionChoiceList('date', t('settings.regionDateFormatTitle'), prefs.dateFormat, [
+            ['locale', esc(t('settings.regionDateFormatLocale'))],
+            ['ymd', esc(t('settings.regionDateFormatYmd'))],
+            ['dmy', esc(t('settings.regionDateFormatDmy'))],
+            ['mdy', esc(t('settings.regionDateFormatMdy'))],
+          ])}
         </div>
         <div class="region-section">
           <h2 class="settings-group-heading">${esc(t('settings.regionTimeFormatTitle'))}</h2>
@@ -417,9 +434,11 @@
     if (!iso) return '—';
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return '—';
+    const prefs = getRegionPrefs();
     return formatRegionDateTime(date, {
       locale: I18N[getLocale()].dateLocale,
-      timeFormat: getRegionPrefs().timeFormat,
+      dateFormat: prefs.dateFormat,
+      timeFormat: prefs.timeFormat,
     });
   }
 
@@ -427,10 +446,9 @@
     if (!iso) return '';
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleDateString(I18N[getLocale()].dateLocale, {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
+    return formatRegionDate(date, {
+      locale: I18N[getLocale()].dateLocale,
+      dateFormat: getRegionPrefs().dateFormat,
     });
   }
 
@@ -5071,10 +5089,11 @@
       setThemeMode(themeTarget.dataset.themeChoice);
       return;
     }
-    const regionTarget = event.target.closest('[data-region-time],[data-region-currency],[data-region-group],[data-region-decimal]');
+    const regionTarget = event.target.closest('[data-region-date],[data-region-time],[data-region-currency],[data-region-group],[data-region-decimal]');
     if (regionTarget) {
-      const { regionTime, regionCurrency, regionGroup, regionDecimal } = regionTarget.dataset;
-      if (regionTime !== undefined) setRegionPreference('timeFormat', regionTime);
+      const { regionDate, regionTime, regionCurrency, regionGroup, regionDecimal } = regionTarget.dataset;
+      if (regionDate !== undefined) setRegionPreference('dateFormat', regionDate);
+      else if (regionTime !== undefined) setRegionPreference('timeFormat', regionTime);
       else if (regionCurrency !== undefined) setRegionPreference('currency', regionCurrency);
       else if (regionGroup !== undefined) setRegionPreference('groupSeparator', regionGroup);
       else if (regionDecimal !== undefined) setRegionPreference('decimalSeparator', regionDecimal);
