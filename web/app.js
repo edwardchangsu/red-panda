@@ -718,7 +718,7 @@
   async function api(path, options = {}) {
     const { method = 'GET', body, auth = true, timeout = 30000, raw = false, contentType = '' } = options;
     const pathname = path.split('?')[0];
-    if (/^\/api\/(journeys|memories)(\/|$)/.test(pathname) || ['/api/me/profile', '/api/me/locale', '/api/me/usual-origin', '/api/me/region'].includes(pathname)) {
+    if (/^\/api\/(journeys|memories)(\/|$)/.test(pathname) || ['/api/me/profile', '/api/me/locale', '/api/me/usual-origin', '/api/me/region', '/api/me/documents'].includes(pathname)) {
       const local = await localDataApi(path, options);
       if (local !== null) return local;
     }
@@ -4543,13 +4543,14 @@
       return;
     }
     if (!publicView && !section) {
-      const entries = [['language',t('settings.languageTitle'),'globe'],['theme',t('settings.themeTitle'),'theme'],['account-security',t('settings.accountSecurity'),'person'],['origin',t('settings.originTitle'),'origin'],['data',t('settings.dataBackup'),'data'],['about',t('settings.aboutTitle'),'about']];
+      const entries = [['language',t('settings.languageTitle'),'globe'],['theme',t('settings.themeTitle'),'theme'],['account-security',t('settings.accountSecurity'),'person'],['origin',t('settings.originTitle'),'origin'],['documents',t('settings.documentsTitle'),'documents'],['data',t('settings.dataBackup'),'data'],['about',t('settings.aboutTitle'),'about']];
       const iconSvg = (icon) => {
         if (icon === 'globe') return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>';
         if (icon === 'theme') return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>';
         if (icon === 'person') return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.6-4 3.2-6 7.5-6s6.9 2 7.5 6"/></svg>';
         if (icon === 'origin') return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg>';
         if (icon === 'data') return '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>';
+        if (icon === 'documents') return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>';
         if (icon === 'about') return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7h.01"/></svg>';
         return icon;
       };
@@ -4561,9 +4562,117 @@
       theme: t('settings.themeTitle'),
       'account-security': t('settings.accountSecurity'),
       origin: t('settings.originTitle'),
+      documents: t('settings.documentsTitle'),
       data: t('settings.dataBackup'),
       about: t('settings.aboutTitle'),
     };
+
+  // ---- documents & visas: client-only manual input (no server storage) ----
+  const DOC_TYPES = ['passport', 'hkMacau', 'taiwan'];
+  const DOC_FIELDS = {
+    passport: ['fullName', 'number', 'nationality', 'issuingCountry', 'sex', 'dateOfBirth', 'issueDate', 'expiryDate', 'placeOfBirth'],
+    hkMacau: ['fullName', 'number', 'issuingAuthority', 'expiryDate'],
+    taiwan: ['fullName', 'number', 'issuingAuthority', 'expiryDate'],
+    schengen: ['fullName', 'number', 'type', 'issuingCountry', 'issueDate', 'expiryDate', 'validFrom', 'validTo', 'durationOfStay', 'entries', 'purpose'],
+  };
+  const DATE_FIELDS = new Set(['dateOfBirth', 'issueDate', 'expiryDate', 'validFrom', 'validTo']);
+
+  function emptyDocuments() {
+    return {
+      passport: {},
+      hkMacau: {},
+      taiwan: {},
+      schengen: {},
+    };
+  }
+
+  let documentsState = emptyDocuments();
+
+  function normalizeDocuments(value) {
+    const base = emptyDocuments();
+    if (!value || typeof value !== 'object') return base;
+    for (const key of Object.keys(base)) {
+      if (value[key] && typeof value[key] === 'object' && !Array.isArray(value[key])) {
+        base[key] = { ...value[key] };
+      }
+    }
+    return base;
+  }
+
+  async function loadDocuments() {
+    try {
+      const result = await api('/api/me/documents');
+      documentsState = normalizeDocuments(result?.documents);
+    } catch { documentsState = emptyDocuments(); }
+    renderDocumentsPanel();
+  }
+
+  function docFieldHtml(type, field, value) {
+    const inputType = DATE_FIELDS.has(field) ? 'date' : 'text';
+    return `<label class="field doc-field">
+      <span>${esc(t(`docs.field.${field}`))}</span>
+      <input name="${field}" type="${inputType}" maxlength="200" value="${esc(value ?? '')}" />
+    </label>`;
+  }
+
+  function docFormHtml(type) {
+    const fields = DOC_FIELDS[type] || [];
+    const data = documentsState[type] || {};
+    return `<section class="doc-card" data-doc-type="${type}">
+      <h3 class="doc-title">${esc(t(`docs.type.${type}`))}</h3>
+      <form class="form doc-form" data-doc-type="${type}" novalidate>
+        ${fields.map((field) => docFieldHtml(type, field, data[field])).join('')}
+        <button class="btn primary block" type="submit">${esc(t('docs.save'))}</button>
+      </form>
+    </section>`;
+  }
+
+  function documentsMarkup() {
+    const docs = DOC_TYPES.map((type) => docFormHtml(type)).join('');
+    return `<section class="card panel" id="documents-panel">
+      <h2 class="settings-group-heading">${esc(t('settings.documentsTitle'))}</h2>
+      <h3 class="doc-section-title">${esc(t('docs.documentsTitle'))}</h3>
+      ${docs}
+      <h3 class="doc-section-title">${esc(t('docs.visasTitle'))}</h3>
+      ${docFormHtml('schengen')}
+      <p class="panel-sub doc-note">${esc(t('docs.manualOnly'))}</p>
+    </section>`;
+  }
+
+  function documentsPanel() {
+    return documentsMarkup();
+  }
+
+  function renderDocumentsPanel() {
+    const host = document.getElementById('documents-panel');
+    if (!host) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = documentsMarkup();
+    host.replaceWith(tmp.firstElementChild);
+    bindDocumentsForms();
+  }
+
+  function bindDocumentsForms() {
+    document.querySelectorAll('.doc-form').forEach((form) => {
+      form.addEventListener('submit', (event) => { event.preventDefault(); submitDocument(form); });
+    });
+  }
+
+  async function submitDocument(form) {
+    const type = form.dataset.docType;
+    const fields = DOC_FIELDS[type] || [];
+    const record = {};
+    for (const field of fields) {
+      const input = form.elements[field];
+      record[field] = String(input?.value ?? '').trim();
+    }
+    documentsState = { ...documentsState, [type]: record };
+    try {
+      await api('/api/me/documents', { method: 'PUT', body: { documents: documentsState } });
+      toast(t('docs.savedToast'));
+    } catch (error) { toast(error.message, 'error'); }
+  }
+
     const panel = (id, html) => (section === id || (publicView && id === 'language')) ? html : '';
     const pendingEmailActive = Boolean(state.user?.pendingEmail && Date.parse(state.user.pendingEmailExpiresAt || '') > Date.now());
     const pendingResetActive = Boolean(state.user?.pendingResetExpiresAt && Date.parse(state.user.pendingResetExpiresAt) > Date.now());
@@ -4608,10 +4717,13 @@
           </div>`)}
           ${publicView ? `<section class="card panel"><p class="panel-sub">${t('settings.publicSub')}</p><button class="btn primary block" data-action="login">${t('settings.goLogin')}</button></section>` : ''}
           ${panel('account-security', `<section class="account-settings-group account-profile-group"><h2 class="settings-group-heading">${t('settings.accountInfo')}</h2><div class="current-email-block"><span class="account-field-title">${t('settings.email')}</span><strong>${esc(state.user.email || '—')}</strong></div><form id="email-form" class="account-edit-form" novalidate><label class="account-edit-field"><span>${t('settings.newEmail')}</span><input name="email" type="email" maxlength="254" inputmode="email" autocomplete="email" placeholder="${t('settings.newEmailPlaceholder')}" required /></label><p class="form-error" id="email-error" hidden></p><button class="btn primary account-action" type="submit">${t('settings.sendVerificationEmail')}</button></form><div id="pending-email-status" class="pending-email-status" ${pendingEmailActive?'':'hidden'}><button class="status-close-btn" type="button" data-dismiss-status="pending-email-status" aria-label="${t('settings.close')}">×</button><strong>${t('settings.verificationSentTo')} ${esc(pendingEmailActive ? state.user.pendingEmail : '')}</strong><p>${t('settings.verificationHint', { date: pendingEmailActive ? fmtDate(state.user.pendingEmailExpiresAt) : '' })}</p><small>${t('settings.verificationNote')}</small><p>${t('pending.resendHint')}</p><button class="btn ghost block account-action" id="resend-email-btn" type="button">${t('pending.resend')}</button></div></section><section class="account-settings-group"><h2 class="settings-group-heading">${t('settings.passwordTitle')}</h2><p class="panel-sub">${t('settings.passwordSub')}</p><form id="password-form" class="form compact" novalidate><label class="field"><span>${t('settings.currentPassword')}</span><input name="currentPassword" type="password" maxlength="128" autocomplete="current-password" placeholder="${t('settings.currentPlaceholder')}" required /></label><label class="field"><span>${t('reset.newPasswordLabel')}</span><input name="newPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="${t('auth.passwordPlaceholderRegister')}" required /></label><label class="field"><span>${t('reset.confirmLabel')}</span><input name="confirm" type="password" maxlength="128" autocomplete="new-password" placeholder="${t('auth.confirmPlaceholder')}" required /></label><p class="form-error" id="password-error" hidden></p><p class="form-ok" id="password-ok" hidden></p><button class="btn primary block account-action" type="submit">${t('settings.updatePassword')}</button></form></section><section class="account-settings-group"><h2 class="settings-group-heading">${t('settings.resetPassword')}</h2><p class="panel-sub">${t('settings.resetPasswordSub')}</p><div id="pending-reset-status" class="pending-email-status pending-reset-status" ${pendingResetActive?'':'hidden'}><button class="status-close-btn" type="button" data-dismiss-status="pending-reset-status" aria-label="${t('settings.close')}">×</button><strong>${t('forgot.sentTo',{email:state.user.email || ''})}</strong><p>${t('forgot.expires',{date:fmtDate(state.user.pendingResetExpiresAt)})}</p><small>${t('forgot.notReceived')}</small><button class="btn ghost block account-action" id="resend-reset-btn" type="button">${t('forgot.resend')}</button></div><button class="btn ghost block account-action" id="reset-password-btn" type="button">${t('forgot.submit')}</button></section><section class="account-settings-group account-logout-group"><button class="btn account-logout block" data-action="logout">${t('home.logout')}</button></section>`) }
+          ${panel('documents', documentsPanel())}
           ${panel('data', `<section class="card panel"><p class="panel-sub">${t('settings.dataSub')}</p><button class="btn ghost block" data-action="database-open">${t('settings.openDatabase')}</button></section>`)}
           ${panel('about', `<section class="card panel about-panel"><img class="about-icon" src="logo.png" alt="${esc(t('settings.aboutTitle'))}" /><h2 class="about-name">${esc(t('settings.aboutName'))}</h2><p class="about-tagline">${esc(t('auth.tagline'))}</p><p class="about-meta">${esc(t('settings.versionLabel'))}<br>${esc(window.REDPANDA_CONFIG?.version || '1.0.0')}</p><div class="about-links"><span class="about-link-label">${esc(t('settings.projectHome'))}</span><a class="about-link-value about-link-open" href="https://github.com/jhello/red-panda" target="_blank" rel="noopener noreferrer">https://github.com/jhello/red-panda</a><span class="about-link-label">${esc(t('settings.contactAuthor'))}</span><button class="about-link-value about-link-copy" type="button" data-action="copy-text" data-value="jianghang2020@gmail.com">jianghang2020@gmail.com</button></div></section>`)}
         </main>
       </div>`;
+
+    if (!publicView && section === 'documents') { bindDocumentsForms(); loadDocuments(); }
 
     app.querySelectorAll('[data-dismiss-status]').forEach((button) => {
       button.addEventListener('click', () => {

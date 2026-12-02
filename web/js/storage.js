@@ -400,6 +400,16 @@
         await storePut('settings', existing);
         return {};
       }
+      if (p === '/api/me/documents' && method === 'GET') {
+        const saved = (await storeAll('settings')).find((item) => item.id === 'documents');
+        return { documents: saved?.documents || null };
+      }
+      if (p === '/api/me/documents' && method === 'PUT') {
+        const existing = (await storeAll('settings')).find((item) => item.id === 'documents') || { id: 'documents' };
+        existing.documents = body.documents ?? null;
+        await storePut('settings', existing);
+        return { documents: existing.documents };
+      }
       if (p === '/api/me/usual-origin' && method === 'PUT') {
         const existing = (await storeAll('settings')).find((item) => item.id === 'profile') || { id: 'profile' };
         existing.usualOrigin = body.origins;
