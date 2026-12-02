@@ -4850,7 +4850,6 @@
     return `<section class="card panel doc-page" id="documents-panel">
       ${docGroupMarkup('document', t('docs.documentsTitle'), items.filter((item) => item.category === 'document'))}
       ${docGroupMarkup('visa', t('docs.visasTitle'), items.filter((item) => item.category === 'visa'))}
-      <p class="panel-sub doc-note">${esc(t('docs.manualOnly'))}</p>
     </section>`;
   }
 

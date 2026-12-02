@@ -329,7 +329,6 @@
       docs: {
         documentsTitle: '证件',
         visasTitle: '签证',
-        manualOnly: '暂时仅支持手动输入证件与签证信息；后续将支持拍照或图片扫描。',
         save: '保存',
         savedToast: '已保存',
         addDocument: '添加证件',
@@ -976,7 +975,6 @@
       docs: {
         documentsTitle: 'Documents',
         visasTitle: 'Visas',
-        manualOnly: 'Only manual entry of document and visa details is supported for now; photo or image scanning is coming later.',
         save: 'Save',
         savedToast: 'Saved',
         addDocument: 'Add document',
@@ -1626,7 +1624,6 @@
       docs: {
         documentsTitle: 'Dokumente',
         visasTitle: 'Visa',
-        manualOnly: 'Aktuell nur manuelle Eingabe von Dokument- und Visadaten; Foto- oder Bildscan folgt später.',
         save: 'Speichern',
         savedToast: 'Gespeichert',
         addDocument: 'Dokument hinzufügen',
