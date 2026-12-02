@@ -37,6 +37,9 @@
   // Highlight the countries most likely to be chosen for each interface
   // language. The rest are sorted with Intl.Collator (pinyin for Chinese).
   const ZH_PRIORITY = Object.freeze(['CN', 'SG', 'HK', 'MO', 'TW']);
+  const COUNTRY_NAME_OVERRIDES = {
+    zh: { HK: '中国香港', MO: '中国澳门', TW: '中国台湾' },
+  };
   const DE_PRIORITY = Object.freeze(['DE', 'AT', 'CH', 'BE', 'LI', 'LU']);
   const COMMONWEALTH = new Set([
     'AG', 'AU', 'BS', 'BD', 'BB', 'BZ', 'BW', 'BN', 'CM', 'CA', 'CY', 'DM', 'SZ', 'FJ', 'GA', 'GM',
@@ -99,7 +102,10 @@
   function nameFor(code, locale) {
     const upper = String(code || '').toUpperCase();
     if (!ISO_SET.has(upper)) return String(code || '');
-    const formatter = displayNamesFor(locale);
+    const normalized = normalizeLocale(locale);
+    const override = COUNTRY_NAME_OVERRIDES[normalized]?.[upper];
+    if (override) return override;
+    const formatter = displayNamesFor(normalized);
     if (formatter) {
       try {
         const name = formatter.of(upper);
