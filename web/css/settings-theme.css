@@ -674,3 +674,14 @@
   font-size: 13px;
   text-align: center;
 }
+
+/* 语言与地区：每个设置项先选择跟随系统或自定义 */
+.region-setting {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.region-mode-list {
+  border-radius: 14px;
+}

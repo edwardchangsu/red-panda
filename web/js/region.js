@@ -1,12 +1,13 @@
 (function (root) {
   'use strict';
 
-  // Display preferences live in the client. The defaults follow the interface
-  // language, but every choice can be overridden from Settings → Language & region.
-  const DATE_FORMATS = ['locale', 'ymd', 'dmy', 'mdy'];
+  // Display preferences live in the client. The defaults follow the system, but
+  // every choice can be overridden from Settings → Language & region.
+  const DATE_FORMATS = ['locale', 'system', 'ymd', 'dmy', 'mdy'];
   const TIME_FORMATS = ['24h', '12h'];
   const CURRENCIES = ['CNY', 'EUR', 'USD'];
   const SEPARATORS = [',', '.'];
+  const FOLLOW_SYSTEM = 'system';
 
   const LOCALE_DEFAULTS = {
     zh: { dateFormat: 'locale', timeFormat: '24h', currency: 'CNY', groupSeparator: ',', decimalSeparator: '.' },
@@ -24,13 +25,96 @@
     return { ...(LOCALE_DEFAULTS[locale] || LOCALE_DEFAULTS.en) };
   }
 
+  function systemLocaleTag(locale = 'en') {
+    const nav = (typeof globalThis !== 'undefined' && globalThis.navigator) || {};
+    const candidates = [];
+    if (Array.isArray(nav.languages)) candidates.push(...nav.languages);
+    if (nav.language) candidates.push(nav.language);
+    try {
+      candidates.push(new Intl.DateTimeFormat().resolvedOptions().locale);
+    } catch (error) {
+      // Keep the caller-provided locale as a fallback.
+    }
+    candidates.push(locale || 'en');
+    return candidates.find((value) => typeof value === 'string' && value.trim())?.trim() || 'en';
+  }
+
+  function languageOfLocale(tag) {
+    return String(tag || '').split(/[-_]/)[0].toLowerCase();
+  }
+
+  function regionOfLocale(tag) {
+    const parts = String(tag || '').split(/[-_]/);
+    return (parts.length > 1 ? parts[1] : '').toUpperCase();
+  }
+
+  function systemTimeFormat(tag) {
+    try {
+      return new Intl.DateTimeFormat(tag, { hour: 'numeric' }).resolvedOptions().hour12 ? '12h' : '24h';
+    } catch (error) {
+      return '24h';
+    }
+  }
+
+  function systemCurrency(tag, fallbackLocale) {
+    const region = regionOfLocale(tag);
+    const language = languageOfLocale(tag);
+    if (region === 'CN' || language === 'zh') return 'CNY';
+    if (region === 'US') return 'USD';
+    if (language === 'en' && !region) return defaultsForLocale(fallbackLocale).currency;
+    return language === 'en' && region !== 'CN' ? 'USD' : 'EUR';
+  }
+
+  function systemSeparators(tag) {
+    const language = languageOfLocale(tag);
+    const defaults = defaultsForLocale(language);
+    let groupSeparator = defaults.groupSeparator;
+    let decimalSeparator = defaults.decimalSeparator;
+    try {
+      const parts = new Intl.NumberFormat(tag, { maximumFractionDigits: 1, minimumFractionDigits: 1 }).formatToParts(12345.6);
+      const group = parts.find((part) => part.type === 'group')?.value;
+      const decimal = parts.find((part) => part.type === 'decimal')?.value;
+      if (SEPARATORS.includes(group)) groupSeparator = group;
+      if (SEPARATORS.includes(decimal)) decimalSeparator = decimal;
+    } catch (error) {
+      // Keep locale defaults on platforms with limited Intl support.
+    }
+    if (groupSeparator === decimalSeparator) {
+      decimalSeparator = groupSeparator === ',' ? '.' : ',';
+    }
+    return { groupSeparator, decimalSeparator };
+  }
+
+  function systemPreferences(locale) {
+    const tag = systemLocaleTag(locale);
+    const separators = systemSeparators(tag);
+    return {
+      dateFormat: 'locale',
+      timeFormat: systemTimeFormat(tag),
+      currency: systemCurrency(tag, languageOfLocale(tag)),
+      groupSeparator: separators.groupSeparator,
+      decimalSeparator: separators.decimalSeparator,
+    };
+  }
+
   function normalizePreferences(input = {}, locale = 'en') {
     const defaults = defaultsForLocale(locale);
-    const dateFormat = DATE_FORMATS.includes(input.dateFormat) ? input.dateFormat : defaults.dateFormat;
-    const timeFormat = TIME_FORMATS.includes(input.timeFormat) ? input.timeFormat : defaults.timeFormat;
-    const currency = CURRENCIES.includes(input.currency) ? input.currency : defaults.currency;
-    let groupSeparator = SEPARATORS.includes(input.groupSeparator) ? input.groupSeparator : defaults.groupSeparator;
-    let decimalSeparator = SEPARATORS.includes(input.decimalSeparator) ? input.decimalSeparator : defaults.decimalSeparator;
+    const system = systemPreferences(locale);
+    const dateFormat = input.dateFormat === FOLLOW_SYSTEM
+      ? system.dateFormat
+      : (DATE_FORMATS.includes(input.dateFormat) ? input.dateFormat : defaults.dateFormat);
+    const timeFormat = input.timeFormat === FOLLOW_SYSTEM
+      ? system.timeFormat
+      : (TIME_FORMATS.includes(input.timeFormat) ? input.timeFormat : defaults.timeFormat);
+    const currency = input.currency === FOLLOW_SYSTEM
+      ? system.currency
+      : (CURRENCIES.includes(input.currency) ? input.currency : defaults.currency);
+    let groupSeparator = input.groupSeparator === FOLLOW_SYSTEM
+      ? system.groupSeparator
+      : (SEPARATORS.includes(input.groupSeparator) ? input.groupSeparator : defaults.groupSeparator);
+    let decimalSeparator = input.decimalSeparator === FOLLOW_SYSTEM
+      ? system.decimalSeparator
+      : (SEPARATORS.includes(input.decimalSeparator) ? input.decimalSeparator : defaults.decimalSeparator);
 
     // A number cannot use the same glyph for grouping and decimals. When the
     // user picks the symbol already used by the other side, move the other side
@@ -90,8 +174,9 @@
       ? options.dateFormat
       : defaultsForLocale(options.localeKey || 'en').dateFormat;
 
-    if (dateFormat === 'locale') {
-      return new Intl.DateTimeFormat(locale, {
+    if (dateFormat === 'locale' || dateFormat === FOLLOW_SYSTEM) {
+      const systemLocale = systemLocaleTag(locale);
+      return new Intl.DateTimeFormat(systemLocale, {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
@@ -110,9 +195,9 @@
     const value = date instanceof Date ? date : new Date(date);
     if (Number.isNaN(value.getTime())) return '';
     const locale = options.locale || 'en';
-    const timeFormat = TIME_FORMATS.includes(options.timeFormat)
-      ? options.timeFormat
-      : defaultsForLocale(options.localeKey || 'en').timeFormat;
+    const timeFormat = options.timeFormat === FOLLOW_SYSTEM
+      ? systemTimeFormat(systemLocaleTag(locale))
+      : (TIME_FORMATS.includes(options.timeFormat) ? options.timeFormat : defaultsForLocale(options.localeKey || 'en').timeFormat);
     return new Intl.DateTimeFormat(locale, {
       hour: '2-digit',
       minute: '2-digit',
@@ -127,12 +212,12 @@
     const dateFormat = DATE_FORMATS.includes(options.dateFormat)
       ? options.dateFormat
       : defaultsForLocale(options.localeKey || 'en').dateFormat;
-    const timeFormat = TIME_FORMATS.includes(options.timeFormat)
-      ? options.timeFormat
-      : defaultsForLocale(options.localeKey || 'en').timeFormat;
+    const timeFormat = options.timeFormat === FOLLOW_SYSTEM
+      ? systemTimeFormat(systemLocaleTag(locale))
+      : (TIME_FORMATS.includes(options.timeFormat) ? options.timeFormat : defaultsForLocale(options.localeKey || 'en').timeFormat);
 
-    if (dateFormat === 'locale') {
-      return new Intl.DateTimeFormat(locale, {
+    if (dateFormat === 'locale' || dateFormat === FOLLOW_SYSTEM) {
+      return new Intl.DateTimeFormat(systemLocaleTag(locale), {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
@@ -150,6 +235,7 @@
     TIME_FORMATS,
     CURRENCIES,
     SEPARATORS,
+    FOLLOW_SYSTEM,
     CURRENCY_META,
     defaultsForLocale,
     normalizePreferences,

@@ -80,6 +80,8 @@
     groupSeparator: STORAGE.groupSeparator,
     decimalSeparator: STORAGE.decimalSeparator,
   };
+  const REGION_KEYS = Object.keys(REGION_STORAGE_KEYS);
+  const REGION_SYSTEM = 'system';
 
   const {
     formatBytes,
@@ -105,9 +107,16 @@
     getUser: () => state.user,
     getLocale: () => getLocale(),
     applySavedLocale: (savedLocale) => {
-      if (!localStorage.getItem(STORAGE.lang) && savedLocale) {
-        currentLocale = savedLocale;
-        localStorage.setItem(STORAGE.lang, savedLocale);
+      const rawSaved = localStorage.getItem(STORAGE.lang);
+      if (!rawSaved && savedLocale) {
+        const normalized = savedLocale === 'system' ? 'system' : normalizeLocaleTag(savedLocale);
+        if (normalized) {
+          currentLocale = normalized === 'system' ? detectSystemLocale() : normalized;
+          localStorage.setItem(STORAGE.lang, normalized);
+          applyDocumentLocale();
+        }
+      } else if (rawSaved === 'system') {
+        currentLocale = detectSystemLocale();
         applyDocumentLocale();
       }
     },
@@ -120,15 +129,27 @@
 
   let currentLocale = null;
 
-  function detectLocale() {
-    const saved = normalizeLocaleTag(localStorage.getItem(STORAGE.lang));
-    if (saved) return saved;
-    for (const tag of navigator.languages || [navigator.language]) {
+  function detectSystemLocale() {
+    const tags = [
+      navigator.languages?.[0],
+      navigator.language,
+      (() => { try { return new Intl.DateTimeFormat().resolvedOptions().locale; } catch { return ''; } })(),
+    ];
+    for (const tag of tags) {
       const match = normalizeLocaleTag(tag);
       if (match) return match;
     }
     // Unknown system languages fall back to English.
     return 'en';
+  }
+
+  function detectLocale() {
+    const rawSaved = localStorage.getItem(STORAGE.lang);
+    if (rawSaved === 'system') return detectSystemLocale();
+    const saved = normalizeLocaleTag(rawSaved);
+    if (saved) return saved;
+    // No explicit choice means follow the system language.
+    return detectSystemLocale();
   }
 
   function getLocale() {
@@ -222,19 +243,20 @@
   };
 
   function setLocale(locale) {
-    if (!LOCALE_KEYS.includes(locale) || locale === getLocale()) return;
+    const followingSystem = locale === 'system';
+    if (!followingSystem && !LOCALE_KEYS.includes(locale)) return;
     const scroll = captureScrollPosition();
     const focusedLang = document.activeElement?.dataset?.lang || '';
-    currentLocale = locale;
-    localStorage.setItem(STORAGE.lang, locale);
+    currentLocale = followingSystem ? detectSystemLocale() : locale;
+    localStorage.setItem(STORAGE.lang, followingSystem ? 'system' : locale);
     applyDocumentLocale();
     // 状态区保存的是取文案的函数，而不是已经渲染好的字符串；切换语言后立即重绘，
     // 避免出现「德语界面里残留英文 Import cancelled」之类的混合文案。
     renderBackupStatus();
     if (state.token && state.user) {
-      state.user = { ...state.user, locale };
+      state.user = { ...state.user, locale: currentLocale };
       cacheUser(state.user);
-      api('/api/me/locale', { method: 'PUT', body: { locale } }).catch(() => {});
+      api('/api/me/locale', { method: 'PUT', body: { locale: currentLocale } }).catch(() => {});
     }
     // 语言切换只是换一套文案，不需要播放页面入场动画，也不应该丢失滚动位置。
     render({ animate: false });
@@ -257,10 +279,14 @@
   }
 
   function languageSwitcher() {
+    const rawSaved = localStorage.getItem(STORAGE.lang);
+    const followingSystem = rawSaved === null || rawSaved === 'system';
     const active = getLocale();
+    const systemLabel = esc(t('settings.regionFollowSystem'));
     return `
-      <div class="language-choice-list" role="radiogroup" aria-label="${t('lang.label')}">
-        ${LOCALE_KEYS.map((key) => `<button type="button" class="language-choice${key === active ? ' is-selected' : ''}" data-lang="${key}" role="radio" aria-checked="${key === active}"><span class="language-choice-name">${I18N[key].langName}</span><span class="language-radio" aria-hidden="true"></span></button>`).join('')}
+      <div class="language-choice-list" role="radiogroup" aria-label="${esc(t('lang.label'))}">
+        <button type="button" class="language-choice${followingSystem ? ' is-selected' : ''}" data-lang="system" role="radio" aria-checked="${followingSystem}"><span class="language-choice-name">${systemLabel}</span><span class="language-radio" aria-hidden="true"></span></button>
+        ${followingSystem ? '' : LOCALE_KEYS.map((key) => `<button type="button" class="language-choice${key === active ? ' is-selected' : ''}" data-lang="${key}" role="radio" aria-checked="${key === active}"><span class="language-choice-name">${I18N[key].langName}</span><span class="language-radio" aria-hidden="true"></span></button>`).join('')}
       </div>`;
   }
 
@@ -284,14 +310,26 @@
 
   // ---- language & region --------------------------------------------------
 
-  function getRegionPrefs() {
-    const stored = {};
+  function getRawRegionPreferences() {
+    const raw = {};
     for (const [key, storageKey] of Object.entries(REGION_STORAGE_KEYS)) {
       const value = localStorage.getItem(storageKey);
-      if (value) stored[key] = value;
+      if (value) raw[key] = value;
     }
-    // Missing values follow the current interface language; explicit choices
-    // are never overwritten when the user switches languages.
+    return raw;
+  }
+
+  function isRegionFollowingSystem(key) {
+    if (!Object.prototype.hasOwnProperty.call(REGION_STORAGE_KEYS, key)) return false;
+    const value = localStorage.getItem(REGION_STORAGE_KEYS[key]);
+    return value === null || value === '' || value === REGION_SYSTEM || (key === 'dateFormat' && value === 'locale');
+  }
+
+  function getRegionPrefs() {
+    // Missing values follow the system. Explicit choices are never overwritten
+    // when the user switches app language.
+    const stored = getRawRegionPreferences();
+    for (const key of REGION_KEYS) if (!stored[key]) stored[key] = REGION_SYSTEM;
     return normalizeRegionPreferences(stored, getLocale());
   }
 
@@ -303,9 +341,10 @@
     }
   }
 
-  function saveRegionPreferences(prefs) {
-    for (const [key, storageKey] of Object.entries(REGION_STORAGE_KEYS)) {
-      localStorage.setItem(storageKey, prefs[key]);
+  function saveRegionPreferences(rawPrefs, prefs) {
+    for (const key of REGION_KEYS) {
+      const raw = rawPrefs[key] || REGION_SYSTEM;
+      localStorage.setItem(REGION_STORAGE_KEYS[key], raw);
     }
     if (state.token && state.user) {
       api('/api/me/region', { method: 'PUT', body: prefs }).catch(() => {});
@@ -315,19 +354,21 @@
   function setRegionPreference(key, value) {
     if (!Object.prototype.hasOwnProperty.call(REGION_STORAGE_KEYS, key)) return;
     const current = getRegionPrefs();
-    const desired = { ...current, [key]: value };
+    const raw = getRawRegionPreferences();
+    const desired = { ...raw };
+    for (const name of REGION_KEYS) if (!desired[name]) desired[name] = REGION_SYSTEM;
+    desired[key] = value;
     // Whichever control the user just touched wins; move the other role to the
     // alternative symbol so grouping and decimals stay distinguishable.
-    if (key === 'groupSeparator' && desired.groupSeparator === current.decimalSeparator) {
+    if (key === 'groupSeparator' && value !== REGION_SYSTEM && desired.groupSeparator === current.decimalSeparator) {
       desired.decimalSeparator = value === ',' ? '.' : ',';
     }
-    if (key === 'decimalSeparator' && desired.decimalSeparator === current.groupSeparator) {
+    if (key === 'decimalSeparator' && value !== REGION_SYSTEM && desired.decimalSeparator === current.groupSeparator) {
       desired.groupSeparator = value === ',' ? '.' : ',';
     }
     const next = normalizeRegionPreferences(desired, getLocale());
-    if (next[key] === current[key]) return;
     const scroll = captureScrollPosition();
-    saveRegionPreferences(next);
+    saveRegionPreferences(desired, next);
     // Region choices only change display formatting, so redraw without the
     // page entrance animation and keep the current scroll position.
     render({ animate: false });
@@ -349,6 +390,18 @@
       </div>`;
   }
 
+  function regionSetting(key, title, customMarkup) {
+    const active = isRegionFollowingSystem(key);
+    return `
+      <div class="region-setting">
+        <div class="language-choice-list region-choice-list region-mode-list" role="radiogroup" aria-label="${esc(title)}">
+          <button type="button" class="language-choice${active ? ' is-selected' : ''}" data-region-mode="system" data-region-key="${key}" role="radio" aria-checked="${active}"><span class="language-choice-name">${esc(t('settings.regionFollowSystem'))}</span><span class="language-radio" aria-hidden="true"></span></button>
+          <button type="button" class="language-choice${active ? '' : ' is-selected'}" data-region-mode="custom" data-region-key="${key}" role="radio" aria-checked="${!active}"><span class="language-choice-name">${esc(t('settings.regionCustom'))}</span><span class="language-radio" aria-hidden="true"></span></button>
+        </div>
+        ${active ? '' : customMarkup}
+      </div>`;
+  }
+
   function regionSettingsPanel() {
     const prefs = getRegionPrefs();
     const locale = I18N[getLocale()].dateLocale;
@@ -367,43 +420,42 @@
         </div>
         <div class="region-section">
           <h2 class="settings-group-heading">${esc(t('settings.regionDateFormatTitle'))}</h2>
-          ${regionChoiceList('date', t('settings.regionDateFormatTitle'), prefs.dateFormat, [
-            ['locale', esc(t('settings.regionDateFormatLocale'))],
+          ${regionSetting('dateFormat', t('settings.regionDateFormatTitle'), regionChoiceList('date', t('settings.regionDateFormatTitle'), prefs.dateFormat, [
             ['ymd', esc(t('settings.regionDateFormatYmd'))],
             ['dmy', esc(t('settings.regionDateFormatDmy'))],
             ['mdy', esc(t('settings.regionDateFormatMdy'))],
-          ])}
+          ]))}
         </div>
         <div class="region-section">
           <h2 class="settings-group-heading">${esc(t('settings.regionTimeFormatTitle'))}</h2>
-          ${regionChoiceList('time', t('settings.regionTimeFormatTitle'), prefs.timeFormat, [
+          ${regionSetting('timeFormat', t('settings.regionTimeFormatTitle'), regionChoiceList('time', t('settings.regionTimeFormatTitle'), prefs.timeFormat, [
             ['24h', esc(t('settings.regionTimeFormat24'))],
             ['12h', esc(t('settings.regionTimeFormat12'))],
-          ])}
+          ]))}
         </div>
         <div class="region-section">
           <h2 class="settings-group-heading">${esc(t('settings.regionCurrencyTitle'))}</h2>
-          ${regionChoiceList('currency', t('settings.regionCurrencyTitle'), prefs.currency, [
+          ${regionSetting('currency', t('settings.regionCurrencyTitle'), regionChoiceList('currency', t('settings.regionCurrencyTitle'), prefs.currency, [
             ['CNY', esc(t('settings.regionCurrencyCny'))],
             ['EUR', esc(t('settings.regionCurrencyEur'))],
             ['USD', esc(t('settings.regionCurrencyUsd'))],
-          ])}
+          ]))}
         </div>
         <div class="region-section">
           <h2 class="settings-group-heading">${esc(t('settings.regionNumberTitle'))}</h2>
           <div class="region-number-row">
             <span class="region-number-label">${esc(t('settings.regionGroupSeparatorTitle'))}</span>
-            ${regionChoiceList('group', t('settings.regionGroupSeparatorTitle'), prefs.groupSeparator, [
+            ${regionSetting('groupSeparator', t('settings.regionGroupSeparatorTitle'), regionChoiceList('group', t('settings.regionGroupSeparatorTitle'), prefs.groupSeparator, [
               [',', esc(t('settings.regionSeparatorComma'))],
               ['.', esc(t('settings.regionSeparatorDot'))],
-            ])}
+            ]))}
           </div>
           <div class="region-number-row">
             <span class="region-number-label">${esc(t('settings.regionDecimalSeparatorTitle'))}</span>
-            ${regionChoiceList('decimal', t('settings.regionDecimalSeparatorTitle'), prefs.decimalSeparator, [
+            ${regionSetting('decimalSeparator', t('settings.regionDecimalSeparatorTitle'), regionChoiceList('decimal', t('settings.regionDecimalSeparatorTitle'), prefs.decimalSeparator, [
               [',', esc(t('settings.regionSeparatorComma'))],
               ['.', esc(t('settings.regionSeparatorDot'))],
-            ])}
+            ]))}
           </div>
         </div>
         <div class="region-preview" role="group" aria-label="${esc(t('settings.regionPreviewTitle'))}">
@@ -6120,6 +6172,16 @@
     const themeTarget = event.target.closest('[data-theme-choice]');
     if (themeTarget) {
       setThemeMode(themeTarget.dataset.themeChoice);
+      return;
+    }
+    const regionModeTarget = event.target.closest('[data-region-mode]');
+    if (regionModeTarget) {
+      const key = regionModeTarget.dataset.regionKey;
+      if (regionModeTarget.dataset.regionMode === 'system') setRegionPreference(key, REGION_SYSTEM);
+      else {
+        const current = getRegionPrefs()[key];
+        setRegionPreference(key, key === 'dateFormat' && current === 'locale' ? 'ymd' : current);
+      }
       return;
     }
     const regionTarget = event.target.closest('[data-region-date],[data-region-time],[data-region-currency],[data-region-group],[data-region-decimal]');
