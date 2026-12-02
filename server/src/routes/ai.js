@@ -411,7 +411,7 @@ export function registerAiRoutes({ route, config, state, aiLimiter }) {
   route(
     'POST',
     /^\/api\/ai\/chat$/,
-    async ({ auth, body }) => {
+    async ({ auth, body, req }) => {
       checkAiRate(auth);
       const messages = Array.isArray(body.messages) ? body.messages : null;
       if (!messages || messages.length === 0 || messages.length > 20) {
@@ -435,7 +435,8 @@ export function registerAiRoutes({ route, config, state, aiLimiter }) {
       if (typeof body.system === 'string' && body.system.trim()) {
         cleaned.unshift({ role: 'system', content: body.system.trim().slice(0, 2000) });
       }
-      const result = await chat(config, cleaned, { maxTokens: 800, temperature: 0.7 });
+      const locale = localeForUser(body, req);
+      const result = await chat(config, cleaned, { maxTokens: 800, temperature: 0.7, locale });
       state.metrics.aiCalls += 1;
       return {
         status: 200,

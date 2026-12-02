@@ -7,7 +7,30 @@ export class AIError extends Error {
   }
 }
 
-function mockReply(messages) {
+const MOCK_STRINGS = {
+  zh: {
+    askPlan: '很值得一去，这里有独特的风景和当地氛围，慢慢走能感受到它的故事。需要我帮你规划这趟旅程吗？',
+    unknownPlace: '这个地方',
+    declined: '好的，有需要随时告诉我，我可以帮你规划路线、时间和行程安排。',
+    planning: '好的，我们来规划这趟旅程。请告诉我你的出发地址。',
+  },
+  en: {
+    askPlan: 'is worth visiting — it has its own scenery and atmosphere, and slow walking reveals its story. Would you like me to plan this trip?',
+    unknownPlace: 'this place',
+    declined: 'Sure — just tell me when you need help planning routes, timing, or itineraries.',
+    planning: "Sure, let's plan this trip. Tell me your departure address.",
+  },
+  de: {
+    askPlan: 'lohnt sich – hier gibt es eigene Landschaft und Atmosphäre, und in Ruhe erkennt man die Geschichte. Soll ich diese Reise planen?',
+    unknownPlace: 'dieser Ort',
+    declined: 'Kein Problem – sag mir einfach Bescheid, wenn ich Route, Zeiten oder Reiseplan helfen soll.',
+    planning: 'Gut, wir planen diese Reise. Nenne mir deine Abreiseadresse.',
+  },
+};
+
+function mockReply(messages, locale = 'zh') {
+  const lang = locale === 'en' || locale === 'de' ? locale : 'zh';
+  const strings = MOCK_STRINGS[lang];
   const last = String(messages.at(-1)?.content ?? '');
   const userTexts = messages
     .filter((message) => message?.role === 'user')
@@ -18,15 +41,18 @@ function mockReply(messages) {
   const declinedPlan = /暂时不用，先看看|Not now, just looking|Jetzt nicht, ich schaue erst mal/.test(last);
 
   if (!askedPlan) {
-    const place = last.replace(/[。！？!?]/g, '').trim().slice(0, 20) || '这个地方';
-    return `${place}很值得一去，这里有独特的风景和当地氛围，慢慢走能感受到它的故事。需要我帮你规划这趟旅程吗？ [[ASK_PLAN]]`;
+    const place = last.replace(/[。！？!?]/g, '').trim().slice(0, 20) || strings.unknownPlace;
+    const sep = lang === 'en' ? ' ' : lang === 'de' ? ' ' : '';
+    const head = lang === 'zh' ? `${place}` : `${place}${sep}`;
+    const tail = lang === 'zh' ? strings.askPlan : strings.askPlan;
+    return `${head}${tail} [[ASK_PLAN]]`;
   }
   if (declinedPlan) {
-    return '好的，有需要随时告诉我，我可以帮你规划路线、时间和行程安排。';
+    return strings.declined;
   }
 
   const marker = !askedDepart ? ' [[ASK_DEPART]]' : !askedReturn ? ' [[ASK_RETURN]]' : '';
-  return `好的，我们来规划这趟旅程。请告诉我你的出发地址。${marker}`;
+  return `${strings.planning}${marker}`;
 }
 
 /**
@@ -36,7 +62,7 @@ function mockReply(messages) {
 export async function chat(config, messages, options = {}) {
   const ai = config.ai;
   if (ai.mock) {
-    return { content: mockReply(messages), model: 'mock', usage: null, mock: true };
+    return { content: mockReply(messages, options.locale || 'zh'), model: 'mock', usage: null, mock: true };
   }
   if (!ai.apiKey) {
     throw new AIError(

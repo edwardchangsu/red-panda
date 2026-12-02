@@ -63,6 +63,7 @@
     formatCurrency: formatRegionCurrency,
     formatDate: formatRegionDate,
     formatDateTime: formatRegionDateTime,
+    formatNumber: formatRegionNumber,
   } = window.RedPandaRegion;
 
   const REGION_STORAGE_KEYS = {
@@ -441,11 +442,55 @@
 
   function fmtDay(iso) {
     if (!iso) return '';
-    const date = new Date(iso);
+    const date = parseDayLocal(iso);
     if (Number.isNaN(date.getTime())) return '';
     return formatRegionDate(date, {
       locale: I18N[getLocale()].dateLocale,
       dateFormat: getRegionPrefs().dateFormat,
+    });
+  }
+
+  /** Parse a plain `YYYY-MM-DD` as a local calendar day to avoid UTC off-by-one. */
+  function parseDayLocal(iso) {
+    const raw = String(iso ?? '').trim();
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const d = new Date(raw);
+    return Number.isNaN(d.getTime()) ? new Date(NaN) : d;
+  }
+
+  /** Format a date + 24h time as local `YYYY-MM-DDTHH:mm`, then apply region settings. */
+  function fmtDateTimeSetting(day, time) {
+    const d = String(day || '').trim();
+    const tm = String(time || '').trim();
+    if (!d) return tm;
+    const dt = new Date(`${d}T${tm || '00:00'}`);
+    if (Number.isNaN(dt.getTime())) return `${d} ${tm}`.trim();
+    const prefs = getRegionPrefs();
+    return formatRegionDateTime(dt, {
+      locale: I18N[getLocale()].dateLocale,
+      dateFormat: prefs.dateFormat,
+      timeFormat: prefs.timeFormat,
+    });
+  }
+
+  /** Number formatted with the user's decimal + grouping settings. */
+  function fmtNumber(value, options = {}) {
+    const prefs = getRegionPrefs();
+    return formatRegionNumber(value, {
+      ...prefs,
+      locale: I18N[getLocale()].dateLocale,
+      ...options,
+    });
+  }
+
+  /** Currency formatted with the user's currency + number settings. */
+  function fmtCurrency(value, options = {}) {
+    const prefs = getRegionPrefs();
+    return formatRegionCurrency(value, {
+      ...prefs,
+      locale: I18N[getLocale()].dateLocale,
+      ...options,
     });
   }
 
@@ -2871,8 +2916,10 @@
     renderNewJourney();
   }
 
-  function pushTimeUserMessage(text) {
-    planState.messages.push({ role: 'user', content: text, timeReply: true });
+  function pushTimeUserMessage(text, displayContent) {
+    const message = { role: 'user', content: text, timeReply: true };
+    if (displayContent && displayContent !== text) message.displayContent = displayContent;
+    planState.messages.push(message);
   }
 
   /** Finish the four questions and let the plan extractor see the collected dates. */
@@ -2897,7 +2944,9 @@
     const dateRange = kind === 'depart-time' ? planState.departDateRange : planState.returnDateRange;
     const firstDay = dateRange && !dateRange.uncertain ? (dateRange.start || '') : '';
     const lastDay = dateRange && !dateRange.uncertain ? (dateRange.end || dateRange.start || '') : '';
-    const rangeHint = isDate ? t('plan.timeDateHint') : t('plan.timeRangeHint', { firstDay, lastDay });
+    const rangeHint = isDate
+      ? t('plan.timeDateHint')
+      : t('plan.timeRangeHint', { firstDay: firstDay ? fmtDay(firstDay) : '', lastDay: lastDay ? fmtDay(lastDay) : '' });
 
     const optionRow = (key, label, active) => `
       <div class="chat-addr-option${active ? ' active' : ''}" role="button" tabindex="0" data-action="plan-time-mode" data-option="${key}">
@@ -3015,15 +3064,21 @@
     const uncertain = Boolean(result.uncertain);
     const join = t('plan.timeJoin');
     let rangeText;
+    let displayRange;
     let stored;
     if (uncertain) {
       rangeText = t('plan.timeOptUncertain');
+      displayRange = rangeText;
       stored = { uncertain: true };
     } else if (result.allDay) {
       rangeText = t('plan.timeOptAllDay');
+      displayRange = rangeText;
       stored = { allDay: true };
     } else if (kind.endsWith('-date')) {
       rangeText = result.start === result.end ? result.start : `${result.start} ${join} ${result.end}`;
+      const dStart = fmtDay(result.start);
+      const dEnd = fmtDay(result.end);
+      displayRange = result.start === result.end ? dStart : `${dStart} ${join} ${dEnd}`;
       stored = { start: result.start, end: result.end };
     } else {
       const dateRange = kind === 'depart-time' ? planState.departDateRange : planState.returnDateRange;
@@ -3032,15 +3087,21 @@
       const startDt = `${firstDay} ${result.start}`.trim();
       const endDt = `${lastDay} ${result.end}`.trim();
       rangeText = `${startDt} ${join} ${endDt}`;
+      const tStart = fmtDateTimeSetting(firstDay, result.start);
+      const tEnd = fmtDateTimeSetting(lastDay, result.end);
+      displayRange = `${tStart} ${join} ${tEnd}`;
       stored = { start: result.start, end: result.end };
     }
 
-    // 结构化保存 + 以自然语言写入对话，交给行程提取使用。
+    // 结构化保存 + 以自然语言写入对话，交给行程提取使用；气泡展示遵循用户的日期/时间格式设置。
     if (kind === 'depart-date') planState.departDateRange = stored;
     else if (kind === 'depart-time') planState.departTimeRange = stored;
     else if (kind === 'return-date') planState.returnDateRange = stored;
     else planState.returnTimeRange = stored;
-    pushTimeUserMessage(t(timeMsgKey(kind), { range: rangeText }));
+    pushTimeUserMessage(
+      t(timeMsgKey(kind), { range: rangeText }),
+      t(timeMsgKey(kind), { range: displayRange }),
+    );
 
     planState.timeChoice = null;
     planState.timePrompt = null;
@@ -3201,7 +3262,7 @@
         const isUser = message.role === 'user';
         const bubble = message.displayDetail
           ? `${esc(message.displayContent || message.content)}<span class="chat-addr-note">${esc(message.displayDetail)}</span>`
-          : esc(message.content);
+          : esc(message.displayContent || message.content);
         parts.push(`
           <div class="chat-msg ${isUser ? 'is-user' : 'is-assistant'}${message.error ? ' is-error' : ''}">
             <div class="chat-bubble">${bubble}${
@@ -3220,8 +3281,98 @@
       return parts.join('');
     };
 
+
+    /** Summary table + destination tables; first table is titled “摘要”. */
+    function buildTripSummary(plan) {
+      const destinations = (plan.items || [])
+        .map((item) => String(item?.destination ?? '').trim())
+        .filter(Boolean);
+      // 目的地：所有目的地都写在同一行。
+      const destText = destinations.length ? esc(destinations.join(t('plan.listJoin'))) : '';
+
+      const summarySection = (kind, address, dateRange, timeRange, itemStart, itemEnd) => {
+        const isDepart = kind === 'depart';
+        const label = isDepart ? t('plan.fieldDeparture') : t('plan.fieldReturnTrip');
+        const info = summaryTimeInfo(dateRange, timeRange, itemStart, itemEnd);
+        let timeRows;
+        if (info.kind === 'range') {
+          timeRows = `<tr><th>${esc(t('plan.timeRange'))}</th><td>${esc(t('plan.timeRange'))}</td></tr>
+            <tr><th>${esc(t('plan.from'))}</th><td>${esc(info.from)}</td></tr>
+            <tr><th>${esc(t('plan.to'))}</th><td>${esc(info.to)}</td></tr>`;
+        } else if (info.kind === 'single') {
+          timeRows = `<tr><th>${esc(t('plan.timeSingle'))}</th><td>${esc(info.value)}</td></tr>`;
+        } else {
+          timeRows = '';
+        }
+        const addressText = address ? originLabel(address) : '';
+        const addressRow = addressText
+          ? `<tr><th>${esc(t('plan.fieldAddress'))}</th><td>${esc(addressText)}</td></tr>`
+          : '';
+        if (!timeRows && !addressRow) return `<tr><th>${esc(label)}</th><td></td></tr>`;
+        return `<tr><th>${esc(label)}</th><td><table class="plan-vertical-table plan-nested-table"><tbody>${timeRows}${addressRow}</tbody></table></td></tr>`;
+      };
+
+      const items = plan.items || [];
+      const firstDepart = items.map((i) => i?.departTime).filter(Boolean).sort()[0] || '';
+      const lastReturn = items.map((i) => i?.returnTime).filter(Boolean).sort().at(-1) || '';
+
+      const departure = summarySection('depart', plan.departAddress, plan.departDateRange, plan.departTimeRange, firstDepart, '');
+      const ret = summarySection('return', plan.returnAddress, plan.returnDateRange, plan.returnTimeRange, '', lastReturn);
+
+      const destRow = destText ? `<tr><th>${esc(t('plan.fieldDestination'))}</th><td>${destText}</td></tr>` : '';
+      if (!destRow && !plan.departAddress && !plan.returnAddress && !firstDepart && !lastReturn
+        && !plan.departDateRange && !plan.returnDateRange && !plan.departTimeRange && !plan.returnTimeRange) {
+        return '';
+      }
+      return `<div class="plan-item plan-summary">
+        <h3 class="plan-summary-title">${esc(t('plan.summary'))}</h3>
+        <table class="plan-vertical-table"><tbody>${destRow}${departure}${ret}</tbody></table>
+      </div>`;
+    }
+
+    function summaryTimeInfo(dateRange, timeRange, itemStart, itemEnd) {
+      const locale = I18N[getLocale()].dateLocale;
+      const prefs = getRegionPrefs();
+      const fmtSingle = (day, time) => {
+        const raw = `${day || ''}${time ? `T${time}` : ''}`.trim();
+        const dt = raw ? new Date(raw) : null;
+        const d = dt && !Number.isNaN(dt.getTime()) ? dt : null;
+        if (d) return formatRegionDate(d, { locale, dateFormat: prefs.dateFormat });
+        if (day) return fmtDay(day);
+        return raw;
+      };
+      const fmtRangePoint = (day, time) => fmtDateTimeSetting(day, time);
+
+      const dr = dateRange && !dateRange.uncertain ? dateRange : null;
+      const tr = timeRange && !timeRange.uncertain ? timeRange : null;
+
+      if (dr || tr) {
+        const firstDay = dr?.start || (itemStart ? String(itemStart).slice(0, 10) : '');
+        const lastDay = dr?.end || dr?.start || (itemEnd ? String(itemEnd).slice(0, 10) : firstDay);
+        const startTime = tr?.allDay ? '00:00' : (tr?.start || (itemStart ? String(itemStart).slice(11, 16) : '00:00'));
+        const endTime = tr?.allDay ? '23:59' : (tr?.end || (itemEnd ? String(itemEnd).slice(11, 16) : '23:59'));
+        const from = fmtRangePoint(firstDay, startTime);
+        const to = fmtRangePoint(lastDay, endTime);
+        if (from && to) return { kind: 'range', from, to };
+        if (firstDay && lastDay === firstDay && !tr) {
+          return { kind: 'single', value: fmtSingle(firstDay, startTime !== '00:00' ? startTime : '') };
+        }
+      }
+
+      // 已提取的单个时间
+      const single = itemStart || itemEnd;
+      if (single) {
+        const raw = String(single);
+        const dt = new Date(raw);
+        if (!Number.isNaN(dt.getTime())) return { kind: 'single', value: formatRegionDate(dt, { locale, dateFormat: prefs.dateFormat }) };
+        return { kind: 'single', value: fmtDay(raw.slice(0, 10)) };
+      }
+      return { kind: 'none' };
+    }
+
     const tripMarkup = () => {
-      // 每个目的地单独成卡；标签竖着排，聊天里没提到的字段整行不显示。
+      const summaryMarkup = buildTripSummary(plan);
+      // 多个目的地各自成表；聊天里没提到的字段整行不显示。
       const itemCards = plan.items
         .map((item) => {
           const rows = [
@@ -3243,17 +3394,9 @@
         })
         .filter(Boolean)
         .join('');
-      const addressRows = [
-        { label: t('plan.fieldDepartAddress'), address: plan.departAddress },
-        { label: t('plan.fieldReturnAddress'), address: plan.returnAddress },
-      ].filter((row) => row.address);
-      const addressCard = addressRows.length
-        ? `<div class="plan-item"><table class="plan-vertical-table"><tbody>${addressRows
-            .map((row) => `<tr><th>${row.label}</th><td>${esc(originLabel(row.address))}</td></tr>`)
-            .join('')}</tbody></table></div>`
-        : '';
-      const details = itemCards || addressCard
-        ? `<div class="plan-item-list">${itemCards}${addressCard}</div>`
+      const hasAnything = Boolean(summaryMarkup || itemCards);
+      const details = hasAnything
+        ? `<div class="plan-item-list">${summaryMarkup}${itemCards}</div>`
         : `<p class="plan-empty">${t('plan.planEmpty')}</p>`;
       const title = esc(planTitle());
       const titleMarkup = plan.editingTitle
@@ -3477,6 +3620,15 @@
     runChatTurn();
   }
 
+  /** Chat always answers in the user's configured language unless they ask otherwise. */
+  function planChatSystem() {
+    const locale = getLocale();
+    const dict = I18N[locale] || I18N.zh;
+    const lang = dict.langName || locale;
+    const instruction = t('plan.chatLangInstruction', { lang, locale });
+    return `${t('plan.chatSystem')} ${instruction}`;
+  }
+
   async function runChatTurn() {
     const turn = planState.turn;
     // AI needs the server; check first so the bubbles do not spin for 90s.
@@ -3500,7 +3652,7 @@
     const [chatResult, planResult] = await Promise.allSettled([
       api('/api/ai/chat', {
         method: 'POST',
-        body: { system: t('plan.chatSystem'), messages: history },
+        body: { system: planChatSystem(), messages: history, locale: getLocale() },
         timeout: 90000,
       }),
       api('/api/ai/journey-plan', {

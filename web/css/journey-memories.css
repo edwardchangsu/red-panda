@@ -1138,6 +1138,25 @@
   margin-top: 10px;
 }
 
+/* 摘要表 + 多表格拆分 */
+.plan-summary-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.plan-nested-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.plan-nested-table th,
+.plan-nested-table td {
+  padding: 4px 6px;
+  font-size: 12px;
+}
+
 /* 日期时间询问：专用控件替代聊天输入框 */
 .chat-time-options .chat-addr-list {
   margin-top: 10px;
