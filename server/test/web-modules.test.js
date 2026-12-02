@@ -11,6 +11,7 @@ const WEB_DIR = path.resolve(HERE, '..', '..', 'web');
 
 const i18n = require(path.join(WEB_DIR, 'js', 'i18n.js'));
 const region = require(path.join(WEB_DIR, 'js', 'region.js'));
+const countries = require(path.join(WEB_DIR, 'js', 'countries.js'));
 const storage = require(path.join(WEB_DIR, 'js', 'storage.js'));
 const media = require(path.join(WEB_DIR, 'js', 'media.js'));
 const backup = require(path.join(WEB_DIR, 'js', 'backup.js'));
@@ -45,6 +46,34 @@ test('前端三语词典 zh / en / de 所有文案键完全对齐', () => {
     i18n.formatTranslation('en', 'backup.storageUsage', { used: '12.0 MB', quota: '100.0 MB', percent: 12 }),
     '12.0 MB used of ~100.0 MB (12%)',
   );
+});
+
+test('国家与地区选项遵循 ISO 3166-1，并按界面语言置顶常用国家', () => {
+  assert.equal(countries.ISO_CODES.length, 249);
+  assert.equal(new Set(countries.ISO_CODES).size, 249);
+
+  const zh = countries.listCountries('zh');
+  assert.equal(zh.length, 249);
+  assert.deepEqual(zh.slice(0, 5).map((item) => item.code), ['CN', 'SG', 'HK', 'MO', 'TW']);
+
+  const de = countries.listCountries('de');
+  assert.deepEqual(de.slice(0, 6).map((item) => item.code), ['DE', 'AT', 'CH', 'BE', 'LI', 'LU']);
+
+  const en = countries.listCountries('en');
+  assert.equal(en[0].code, 'US');
+  assert.equal(en.filter((item) => item.priority === 1).length, 56);
+  assert.deepEqual(
+    en.filter((item) => item.priority === 2).map((item) => item.code),
+    ['IE', 'LR', 'MH', 'FM', 'PW', 'PH', 'SS', 'SD', 'ZW'],
+  );
+
+  assert.equal(countries.searchCountries('zh', '德国')[0].code, 'DE');
+  assert.equal(countries.searchCountries('en', 'germany')[0].code, 'DE');
+  assert.equal(countries.searchCountries('de', 'deutschland')[0].code, 'DE');
+  assert.equal(countries.toCode('中国'), 'CN');
+  assert.equal(countries.toCode('United States'), 'US');
+  assert.equal(countries.toCode('Vereinigte Staaten'), 'US');
+  assert.equal(countries.displayName('CN', 'zh'), '中国');
 });
 
 test('语言与地区偏好按语言取默认值并正确格式化日期、时间、数字与货币', () => {
@@ -320,6 +349,21 @@ test('备份失败码全部本地化，导入改为页面确认卡片并按后�
   assert.match(appSource, /accept="\.rpd,\.json"/);
   assert.doesNotMatch(appSource, /accept="[^"]*application\/octet-stream/);
   assert.match(javaSource, /EXTRA_MIME_TYPES, new String\[\]\{"application\/json", "application\/octet-stream"\}/);
+});
+
+test('证件与签证添加页不保留应用内返回按钮，交由系统返回调用', () => {
+  const appSource = fs.readFileSync(path.join(WEB_DIR, 'app.js'), 'utf8');
+  assert.doesNotMatch(appSource, /data-doc-action="back"/);
+  assert.doesNotMatch(appSource, /class="btn ghost doc-back"/);
+  assert.match(appSource, /Documents & visas have no in-page back button/);
+  assert.match(appSource, /window\.__redPandaSystemBack = \(\) =>/);
+  assert.match(appSource, /route\.section === 'documents'[\s\S]*?history\.back\(\)/);
+  // Android already forwards system back to __redPandaSystemBack; iOS can use history.
+  const javaSource = fs.readFileSync(
+    path.resolve(HERE, '..', '..', 'android', 'app', 'src', 'main', 'java', 'com', 'redpanda', 'app', 'MainActivity.java'),
+    'utf8',
+  );
+  assert.match(javaSource, /window\.__redPandaSystemBack && window\.__redPandaSystemBack\(\)/);
 });
 
 test('应用内流程不使用阻断对话框，系统权限走标准授权页', () => {

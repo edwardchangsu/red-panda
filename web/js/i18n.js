@@ -349,6 +349,9 @@
         expiryOn: '有效期至 {date}',
         expiredHint: '已过期（{date}）',
         dateFormatHint: '日期格式：{format}',
+        countrySelect: '选择国家或地区',
+        countrySearchPlaceholder: '搜索国家或地区',
+        countryNoResults: '没有找到匹配的国家或地区。',
         errDate: '日期格式不正确，请按 {format} 输入。',
         type: {
           passport: '护照',
@@ -993,6 +996,9 @@
         expiryOn: 'Valid until {date}',
         expiredHint: 'Expired ({date})',
         dateFormatHint: 'Date format: {format}',
+        countrySelect: 'Select a country or region',
+        countrySearchPlaceholder: 'Search countries or regions',
+        countryNoResults: 'No matching country or region found.',
         errDate: 'Invalid date. Please use {format}.',
         type: {
           passport: 'Passport',
@@ -1640,6 +1646,9 @@
         expiryOn: 'Gültig bis {date}',
         expiredHint: 'Abgelaufen ({date})',
         dateFormatHint: 'Datumsformat: {format}',
+        countrySelect: 'Land oder Region auswählen',
+        countrySearchPlaceholder: 'Länder oder Regionen suchen',
+        countryNoResults: 'Kein passendes Land oder keine passende Region gefunden.',
         errDate: 'Ungültiges Datum. Bitte {format} verwenden.',
         type: {
           passport: 'Reisepass',

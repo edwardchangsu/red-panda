@@ -66,6 +66,13 @@
     formatNumber: formatRegionNumber,
   } = window.RedPandaRegion;
 
+  const {
+    listCountries: listCountryOptions,
+    searchCountries: searchCountryOptions,
+    displayName: countryDisplayName,
+    toCode: countryCode,
+  } = window.RedPandaCountries;
+
   const REGION_STORAGE_KEYS = {
     dateFormat: STORAGE.dateFormat,
     timeFormat: STORAGE.timeFormat,
@@ -4533,6 +4540,20 @@
     page.addEventListener('touchcancel', finish, { passive: true });
   }
 
+  let docCountryDismissBound = false;
+
+  function closeDocCountryPicker(root, focusTrigger = false) {
+    if (!root) return;
+    root.classList.remove('is-open');
+    root.querySelector('[data-doc-country-panel]')?.setAttribute('hidden', '');
+    root.querySelector('[data-doc-country-trigger]')?.setAttribute('aria-expanded', 'false');
+    if (focusTrigger) root.querySelector('[data-doc-country-trigger]')?.focus({ preventScroll: true });
+  }
+
+  function closeOpenDocCountryPickers() {
+    document.querySelectorAll('.doc-country.is-open').forEach((root) => closeDocCountryPicker(root));
+  }
+
   function renderSettings({ publicView = false, refreshProfile = true } = {}) {
     const route = parseRoute();
     const section = route.section || '';
@@ -4578,6 +4599,7 @@
     schengen: ['fullName', 'number', 'type', 'issuingCountry', 'issueDate', 'expiryDate', 'validFrom', 'validTo', 'durationOfStay', 'entries', 'purpose'],
   };
   const DATE_FIELDS = new Set(['dateOfBirth', 'issueDate', 'expiryDate', 'validFrom', 'validTo']);
+  const COUNTRY_FIELDS = new Set(['nationality', 'issuingCountry']);
   const EXPIRY_FIELDS = {
     passport: ['expiryDate'],
     hkMacau: ['expiryDate'],
@@ -4604,8 +4626,8 @@
     const fields = raw.fields && typeof raw.fields === 'object' ? raw.fields : raw;
     const record = {};
     for (const field of DOC_FIELDS[type] || []) {
-      const value = fields[field];
-      record[field] = value == null ? '' : String(value).slice(0, 200);
+      const value = fields[field] == null ? '' : String(fields[field]).slice(0, 200);
+      record[field] = COUNTRY_FIELDS.has(field) ? (countryCode(value) || value) : value;
     }
     return {
       id: String(raw.id || newDocumentId()),
@@ -4703,7 +4725,45 @@
     return '';
   }
 
+  function countryOptionsMarkup(selected, query = '') {
+    const locale = getLocale();
+    const options = query
+      ? searchCountryOptions(locale, query)
+      : listCountryOptions(locale);
+    if (!options.length) {
+      return `<p class="doc-country-empty">${esc(t('docs.countryNoResults'))}</p>`;
+    }
+    return options.map(({ code, name }) => {
+      const isSelected = code === selected;
+      return `<button type="button" class="doc-country-option${isSelected ? ' is-selected' : ''}" role="option" aria-selected="${isSelected}" data-doc-country-code="${code}">
+        <span>${esc(name)}</span>
+        ${isSelected ? '<span class="doc-country-check" aria-hidden="true">✓</span>' : ''}
+      </button>`;
+    }).join('');
+  }
+
+  function docCountryFieldHtml(field, value) {
+    const selected = countryCode(value) || '';
+    const shown = selected ? countryDisplayName(selected, getLocale()) : String(value || '');
+    return `<div class="field doc-field doc-country" data-doc-country="${field}">
+      <span>${esc(t(`docs.field.${field}`))}</span>
+      <input type="hidden" name="${field}" value="${esc(selected || value || '')}" />
+      <button type="button" class="doc-country-trigger" data-doc-country-trigger aria-haspopup="listbox" aria-expanded="false">
+        <span class="doc-country-value${shown ? '' : ' is-placeholder'}" data-doc-country-value>${esc(shown || t('docs.countrySelect'))}</span>
+        <span class="doc-country-chevron" aria-hidden="true">⌄</span>
+      </button>
+      <div class="doc-country-panel" data-doc-country-panel hidden>
+        <div class="doc-country-search">
+          <input type="search" data-doc-country-search autocomplete="off" placeholder="${esc(t('docs.countrySearchPlaceholder'))}" aria-label="${esc(t('docs.countrySearchPlaceholder'))}" />
+        </div>
+        <div class="doc-country-options" data-doc-country-options role="listbox" aria-label="${esc(t(`docs.field.${field}`))}"></div>
+      </div>
+      <small class="doc-field-error" data-doc-error="${field}" hidden></small>
+    </div>`;
+  }
+
   function docFieldHtml(field, value) {
+    if (COUNTRY_FIELDS.has(field)) return docCountryFieldHtml(field, value);
     const isDate = DATE_FIELDS.has(field);
     const prefs = getRegionPrefs();
     const shown = isDate && value ? fmtDay(value) : (value ?? '');
@@ -4798,7 +4858,6 @@
     const isVisa = category === 'visa';
     const types = isVisa ? VISA_TYPES : DOCUMENT_TYPES;
     return `<section class="card panel doc-page" id="documents-panel">
-      <button class="btn ghost doc-back" type="button" data-doc-action="back">‹ ${esc(t('docs.back'))}</button>
       <h1 class="doc-detail-title">${esc(isVisa ? t('docs.chooseVisaType') : t('docs.chooseDocumentType'))}</h1>
       <div class="doc-type-list">
         ${types.map((type) => `<button class="doc-type-option" type="button" data-doc-action="new" data-doc-type="${type}"><span>${esc(t(`docs.type.${type}`))}</span><b aria-hidden="true">›</b></button>`).join('')}
@@ -4809,7 +4868,6 @@
   function documentsDetailMarkup(mode, type, id) {
     if (!ALL_DOC_TYPES.includes(type)) {
       return `<section class="card panel doc-page" id="documents-panel">
-        <button class="btn ghost doc-back" type="button" data-doc-action="back">‹ ${esc(t('docs.back'))}</button>
         <p class="doc-empty">${esc(t('docs.notFound'))}</p>
       </section>`;
     }
@@ -4817,13 +4875,11 @@
     if (mode === 'edit' && !item) {
       return documentsLoaded
         ? `<section class="card panel doc-page" id="documents-panel">
-            <button class="btn ghost doc-back" type="button" data-doc-action="back">‹ ${esc(t('docs.back'))}</button>
             <p class="doc-empty">${esc(t('docs.notFound'))}</p>
           </section>`
         : `<section class="card panel doc-page" id="documents-panel"><p class="doc-empty">${esc(t('docs.loading'))}</p></section>`;
     }
     return `<section class="card panel doc-page" id="documents-panel">
-      <button class="btn ghost doc-back" type="button" data-doc-action="back">‹ ${esc(t('docs.back'))}</button>
       <h1 class="doc-detail-title">${esc(t(mode === 'edit' ? 'docs.editTitle' : 'docs.addTitle', { type: t(`docs.type.${type}`) }))}</h1>
       ${docFormHtml(type, item?.fields || {}, item)}
     </section>`;
@@ -4874,6 +4930,60 @@
     input?.focus();
   }
 
+  function bindDocCountryPicker(root) {
+    const form = root.closest('.doc-form');
+    if (!form) return;
+    const trigger = root.querySelector('[data-doc-country-trigger]');
+    const panel = root.querySelector('[data-doc-country-panel]');
+    const search = root.querySelector('[data-doc-country-search]');
+    const options = root.querySelector('[data-doc-country-options]');
+    const hidden = root.querySelector('input[type="hidden"]');
+    const value = root.querySelector('[data-doc-country-value]');
+    if (!trigger || !panel || !search || !options || !hidden || !value) return;
+
+    const renderOptions = () => {
+      options.innerHTML = countryOptionsMarkup(hidden.value, search.value);
+    };
+
+    trigger.addEventListener('click', () => {
+      if (!panel.hidden) {
+        closeDocCountryPicker(root);
+        return;
+      }
+      closeOpenDocCountryPickers();
+      root.classList.add('is-open');
+      panel.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+      search.value = '';
+      renderOptions();
+      requestAnimationFrame(() => {
+        search.focus({ preventScroll: true });
+        panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    });
+
+    search.addEventListener('input', renderOptions);
+    search.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeDocCountryPicker(root, true);
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        options.querySelector('[data-doc-country-code]')?.click();
+      }
+    });
+
+    options.addEventListener('click', (event) => {
+      const option = event.target.closest('[data-doc-country-code]');
+      if (!option) return;
+      hidden.value = option.dataset.docCountryCode;
+      value.textContent = countryDisplayName(hidden.value, getLocale());
+      value.classList.remove('is-placeholder');
+      clearDocFieldError(form, hidden.name);
+      closeDocCountryPicker(root, true);
+    });
+  }
+
   function bindDocumentsUI() {
     document.querySelectorAll('.doc-form').forEach((form) => {
       form.querySelectorAll('input').forEach((input) => {
@@ -4881,6 +4991,13 @@
       });
       form.addEventListener('submit', (event) => { event.preventDefault(); submitDocument(form); });
     });
+    document.querySelectorAll('[data-doc-country]').forEach(bindDocCountryPicker);
+    if (!docCountryDismissBound) {
+      document.addEventListener('pointerdown', (event) => {
+        if (!event.target.closest('[data-doc-country]')) closeOpenDocCountryPickers();
+      });
+      docCountryDismissBound = true;
+    }
     document.querySelectorAll('[data-doc-action]').forEach((button) => {
       button.addEventListener('click', () => {
         const action = button.dataset.docAction;
@@ -4916,6 +5033,8 @@
           return;
         }
         record[field] = iso;
+      } else if (COUNTRY_FIELDS.has(field)) {
+        record[field] = countryCode(raw) || raw;
       } else {
         record[field] = raw;
       }
@@ -6574,6 +6693,20 @@
     if (planAddressRequest && route.name === 'settings') {
       planAddressRequest = null;
       goBack();
+      return true;
+    }
+    // Documents & visas have no in-page back button. Android uses the system
+    // back callback; iOS uses its edge-swipe history. On the add/edit sub-pages
+    // step back in history, with a hash fallback for directly opened links.
+    if (route.name === 'settings' && route.section === 'documents' && (route.detail || []).length) {
+      closeOpenDocCountryPickers();
+      if (pendingInlineConfirm) { closeInlineConfirm(); return true; }
+      if (historyDepth > 0) {
+        try { history.back(); return true; } catch {}
+      }
+      const fallback = '#/settings/documents';
+      replaceHash(fallback);
+      render();
       return true;
     }
     if (route.name === 'settings') {
