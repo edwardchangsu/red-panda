@@ -4645,7 +4645,7 @@
   const VISA_TYPES = ['schengen'];
   const ALL_DOC_TYPES = [...DOCUMENT_TYPES, ...VISA_TYPES];
   const DOC_FIELDS = {
-    passport: ['fullName', 'number', 'nationality', 'issuingCountry', 'sex', 'dateOfBirth', 'issueDate', 'expiryDate', 'placeOfBirth'],
+    passport: ['fullName', 'number', 'nationality', 'issuingCountry', 'dateOfBirth', 'issueDate', 'expiryDate'],
     hkMacau: ['fullName', 'number', 'issuingAuthority', 'expiryDate'],
     taiwan: ['fullName', 'number', 'issuingAuthority', 'expiryDate'],
     schengen: ['fullName', 'number', 'type', 'issuingCountry', 'issueDate', 'expiryDate', 'validFrom', 'validTo', 'durationOfStay', 'entries', 'purpose'],
@@ -4814,24 +4814,30 @@
     </div>`;
   }
 
+  function docDateFieldHtml(field, value) {
+    const iso = parseDocDateInput(value) || '';
+    const shown = iso ? fmtDay(iso) : '';
+    return `<label class="field doc-field doc-date-control">
+      <span>${esc(t(`docs.field.${field}`))}</span>
+      <span class="doc-date-display${shown ? '' : ' is-placeholder'}" data-doc-date-display>${esc(shown || t('docs.chooseDate'))}</span>
+      <input name="${field}" type="date" class="doc-date-native" value="${esc(iso)}" autocomplete="off" aria-label="${esc(t(`docs.field.${field}`))}" />
+      <small class="doc-field-error" data-doc-error="${field}" hidden></small>
+    </label>`;
+  }
+
   function docFieldHtml(field, value) {
     if (COUNTRY_FIELDS.has(field)) return docCountryFieldHtml(field, value);
-    const isDate = DATE_FIELDS.has(field);
-    const prefs = getRegionPrefs();
-    const shown = isDate && value ? fmtDay(value) : (value ?? '');
-    const inputMode = isDate && prefs.dateFormat !== 'locale' ? 'numeric' : 'text';
+    if (DATE_FIELDS.has(field)) return docDateFieldHtml(field, value);
     return `<label class="field doc-field">
       <span>${esc(t(`docs.field.${field}`))}</span>
-      <input name="${field}" type="text" maxlength="200" value="${esc(shown)}"${isDate ? ` inputmode="${inputMode}" autocomplete="off" placeholder="${esc(dateFormatExample())}"` : ''} />
+      <input name="${field}" type="text" maxlength="200" value="${esc(value ?? '')}" />
       <small class="doc-field-error" data-doc-error="${field}" hidden></small>
     </label>`;
   }
 
   function docFormHtml(type, data = {}, item = null) {
     const fields = DOC_FIELDS[type] || [];
-    const hasDate = fields.some((field) => DATE_FIELDS.has(field));
     return `<form class="form doc-form" data-doc-type="${type}" data-doc-mode="${item ? 'edit' : 'new'}" data-doc-id="${esc(item?.id || '')}" novalidate>
-      ${hasDate ? `<p class="doc-date-format">${esc(t('docs.dateFormatHint', { format: dateFormatExample() }))}</p>` : ''}
       ${fields.map((field) => docFieldHtml(field, data[field])).join('')}
       <button class="btn primary block" type="submit">${esc(t('docs.save'))}</button>
       ${item ? `<button class="btn danger block" type="button" data-doc-action="delete" data-doc-id="${esc(item.id)}">${esc(t('docs.delete'))}</button>` : ''}
@@ -4981,6 +4987,14 @@
     input?.focus();
   }
 
+  function updateDocDateDisplay(input) {
+    const display = input.closest('.doc-date-control')?.querySelector('[data-doc-date-display]');
+    if (!display) return;
+    const hasValue = Boolean(input.value);
+    display.textContent = hasValue ? fmtDay(input.value) : t('docs.chooseDate');
+    display.classList.toggle('is-placeholder', !hasValue);
+  }
+
   function bindDocCountryPicker(root) {
     const form = root.closest('.doc-form');
     if (!form) return;
@@ -5038,7 +5052,10 @@
   function bindDocumentsUI() {
     document.querySelectorAll('.doc-form').forEach((form) => {
       form.querySelectorAll('input').forEach((input) => {
-        input.addEventListener('input', () => clearDocFieldError(form, input.name));
+        input.addEventListener('input', () => {
+          clearDocFieldError(form, input.name);
+          if (input.classList.contains('doc-date-native')) updateDocDateDisplay(input);
+        });
       });
       form.addEventListener('submit', (event) => { event.preventDefault(); submitDocument(form); });
     });

@@ -685,3 +685,44 @@
 .region-mode-list {
   border-radius: 14px;
 }
+
+/* 证件日期：显示当前区域格式，实际输入交给系统日期控件 */
+.doc-date-control {
+  position: relative;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-input);
+  cursor: pointer;
+}
+
+.doc-date-control:focus-within {
+  border-color: rgba(168, 58, 44, 0.55);
+  background: var(--surface-input-focus);
+  box-shadow: 0 0 0 4px rgba(168, 58, 44, 0.09);
+}
+
+.doc-date-control .doc-date-display {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.doc-date-control .doc-date-display.is-placeholder {
+  color: var(--placeholder);
+}
+
+.doc-date-control .doc-date-native {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
