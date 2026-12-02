@@ -697,7 +697,7 @@
     for (const [key, value] of new URLSearchParams(queryPart)) query[key] = value;
     if (parts.length === 0) return { name: 'home', query };
     if (parts[0] === 'journey' && parts[1]) return { name: 'journey', id: parts[1], query };
-    if (parts[0] === 'settings' && parts[1]) return { name: 'settings', section: ['security','account'].includes(parts[1]) ? 'account-security' : parts[1], query };
+    if (parts[0] === 'settings' && parts[1]) return { name: 'settings', section: ['security','account'].includes(parts[1]) ? 'account-security' : parts[1], detail: parts.slice(2), query };
     if (parts[0] === 'memories' && parts[1]) return { name: 'memories', id: parts[1], query };
     return { name: parts[0], query };
   }
@@ -4568,7 +4568,9 @@
     };
 
   // ---- documents & visas: client-only manual input (no server storage) ----
-  const DOC_TYPES = ['passport', 'hkMacau', 'taiwan'];
+  const DOCUMENT_TYPES = ['passport', 'hkMacau', 'taiwan'];
+  const VISA_TYPES = ['schengen'];
+  const ALL_DOC_TYPES = [...DOCUMENT_TYPES, ...VISA_TYPES];
   const DOC_FIELDS = {
     passport: ['fullName', 'number', 'nationality', 'issuingCountry', 'sex', 'dateOfBirth', 'issueDate', 'expiryDate', 'placeOfBirth'],
     hkMacau: ['fullName', 'number', 'issuingAuthority', 'expiryDate'],
@@ -4576,101 +4578,395 @@
     schengen: ['fullName', 'number', 'type', 'issuingCountry', 'issueDate', 'expiryDate', 'validFrom', 'validTo', 'durationOfStay', 'entries', 'purpose'],
   };
   const DATE_FIELDS = new Set(['dateOfBirth', 'issueDate', 'expiryDate', 'validFrom', 'validTo']);
+  const EXPIRY_FIELDS = {
+    passport: ['expiryDate'],
+    hkMacau: ['expiryDate'],
+    taiwan: ['expiryDate'],
+    schengen: ['expiryDate', 'validTo'],
+  };
+
+  function categoryForType(type) {
+    return VISA_TYPES.includes(type) ? 'visa' : 'document';
+  }
 
   function emptyDocuments() {
+    return { version: 2, items: [] };
+  }
+
+  function newDocumentId() {
+    return `doc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  function normalizeDocItem(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const type = ALL_DOC_TYPES.includes(raw.type) ? raw.type : '';
+    if (!type) return null;
+    const fields = raw.fields && typeof raw.fields === 'object' ? raw.fields : raw;
+    const record = {};
+    for (const field of DOC_FIELDS[type] || []) {
+      const value = fields[field];
+      record[field] = value == null ? '' : String(value).slice(0, 200);
+    }
     return {
-      passport: {},
-      hkMacau: {},
-      taiwan: {},
-      schengen: {},
+      id: String(raw.id || newDocumentId()),
+      category: categoryForType(type),
+      type,
+      fields: record,
     };
   }
 
-  let documentsState = emptyDocuments();
-
   function normalizeDocuments(value) {
-    const base = emptyDocuments();
-    if (!value || typeof value !== 'object') return base;
-    for (const key of Object.keys(base)) {
-      if (value[key] && typeof value[key] === 'object' && !Array.isArray(value[key])) {
-        base[key] = { ...value[key] };
-      }
+    if (!value || typeof value !== 'object') return emptyDocuments();
+    if (Array.isArray(value.items)) {
+      return {
+        version: 2,
+        items: value.items.map(normalizeDocItem).filter(Boolean),
+      };
     }
-    return base;
+    // Migrate the first release shape: one object per type.
+    const items = [];
+    for (const type of ALL_DOC_TYPES) {
+      const legacy = value[type];
+      if (!legacy || typeof legacy !== 'object' || Array.isArray(legacy)) continue;
+      if (!Object.values(legacy).some((field) => String(field ?? '').trim())) continue;
+      items.push(normalizeDocItem({ id: `legacy-${type}`, type, fields: legacy }));
+    }
+    return { version: 2, items: items.filter(Boolean) };
   }
+
+  let documentsState = emptyDocuments();
+  let documentsLoaded = false;
 
   async function loadDocuments() {
     try {
       const result = await api('/api/me/documents');
       documentsState = normalizeDocuments(result?.documents);
-    } catch { documentsState = emptyDocuments(); }
-    renderDocumentsPanel();
+    } catch {
+      documentsState = emptyDocuments();
+    }
+    documentsLoaded = true;
+    renderDocumentsRoute();
   }
 
-  function docFieldHtml(type, field, value) {
-    const inputType = DATE_FIELDS.has(field) ? 'date' : 'text';
+  function dateFormatExample() {
+    const prefs = getRegionPrefs();
+    if (prefs.dateFormat === 'ymd') return 'YYYY/MM/DD';
+    if (prefs.dateFormat === 'dmy') return 'DD/MM/YYYY';
+    if (prefs.dateFormat === 'mdy') return 'MM/DD/YYYY';
+    return fmtDay('2026-12-02');
+  }
+
+  function isoFromParts(year, month, day) {
+    const y = Number(year);
+    const m = Number(month);
+    const d = Number(day);
+    if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return '';
+    if (m < 1 || m > 12 || d < 1 || d > 31) return '';
+    const date = new Date(y, m - 1, d);
+    if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return '';
+    return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+
+  function parseDocDateInput(raw) {
+    const text = String(raw ?? '').trim();
+    if (!text) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+      return isoFromParts(text.slice(0, 4), text.slice(5, 7), text.slice(8, 10));
+    }
+    const format = getRegionPrefs().dateFormat;
+    const numeric = text.replace(/[年月]/g, '/').replace(/日/g, '').replace(/[.-]/g, '/');
+    const parts = numeric.split('/').map((part) => part.trim()).filter(Boolean);
+    if (parts.length === 3) {
+      if (/^\d{4}$/.test(parts[0])) return isoFromParts(parts[0], parts[1], parts[2]);
+      if (format === 'dmy') return isoFromParts(parts[2], parts[1], parts[0]);
+      if (format === 'mdy') return isoFromParts(parts[2], parts[0], parts[1]);
+    }
+    const monthNames = {
+      january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3, april: 4, apr: 4,
+      may: 5, june: 6, jun: 6, july: 7, jul: 7, august: 8, aug: 8,
+      september: 9, sep: 9, sept: 9, october: 10, oct: 10, november: 11, nov: 11, december: 12, dec: 12,
+      januar: 1, februar: 2, märz: 3, maerz: 3, april: 4, mai: 5, juni: 6, juli: 7,
+      august: 8, september: 9, oktober: 10, november: 11, dezember: 12,
+    };
+    const words = text.toLowerCase().match(/[a-zäöüß]+/g) || [];
+    const monthName = words.find((word) => monthNames[word]);
+    if (monthName) {
+      const numbers = (text.match(/\d+/g) || []).map(Number);
+      const year = numbers.find((n) => n >= 1000);
+      const day = numbers.find((n) => n >= 1 && n <= 31);
+      if (year && day) return isoFromParts(year, monthNames[monthName], day);
+    }
+    const fallback = new Date(text);
+    if (!Number.isNaN(fallback.getTime())) {
+      return isoFromParts(fallback.getFullYear(), fallback.getMonth() + 1, fallback.getDate());
+    }
+    return '';
+  }
+
+  function docFieldHtml(field, value) {
+    const isDate = DATE_FIELDS.has(field);
+    const prefs = getRegionPrefs();
+    const shown = isDate && value ? fmtDay(value) : (value ?? '');
+    const inputMode = isDate && prefs.dateFormat !== 'locale' ? 'numeric' : 'text';
     return `<label class="field doc-field">
       <span>${esc(t(`docs.field.${field}`))}</span>
-      <input name="${field}" type="${inputType}" maxlength="200" value="${esc(value ?? '')}" />
+      <input name="${field}" type="text" maxlength="200" value="${esc(shown)}"${isDate ? ` inputmode="${inputMode}" autocomplete="off" placeholder="${esc(dateFormatExample())}"` : ''} />
+      <small class="doc-field-error" data-doc-error="${field}" hidden></small>
     </label>`;
   }
 
-  function docFormHtml(type) {
+  function docFormHtml(type, data = {}, item = null) {
     const fields = DOC_FIELDS[type] || [];
-    const data = documentsState[type] || {};
-    return `<section class="doc-card" data-doc-type="${type}">
-      <h3 class="doc-title">${esc(t(`docs.type.${type}`))}</h3>
-      <form class="form doc-form" data-doc-type="${type}" novalidate>
-        ${fields.map((field) => docFieldHtml(type, field, data[field])).join('')}
-        <button class="btn primary block" type="submit">${esc(t('docs.save'))}</button>
-      </form>
+    const hasDate = fields.some((field) => DATE_FIELDS.has(field));
+    return `<form class="form doc-form" data-doc-type="${type}" data-doc-mode="${item ? 'edit' : 'new'}" data-doc-id="${esc(item?.id || '')}" novalidate>
+      ${hasDate ? `<p class="doc-date-format">${esc(t('docs.dateFormatHint', { format: dateFormatExample() }))}</p>` : ''}
+      ${fields.map((field) => docFieldHtml(field, data[field])).join('')}
+      <button class="btn primary block" type="submit">${esc(t('docs.save'))}</button>
+      ${item ? `<button class="btn danger block" type="button" data-doc-action="delete" data-doc-id="${esc(item.id)}">${esc(t('docs.delete'))}</button>` : ''}
+    </form>`;
+  }
+
+  function docItemTitle(item) {
+    const fields = item.fields || {};
+    return String(fields.fullName || '').trim() || String(fields.number || '').trim() || t(`docs.type.${item.type}`);
+  }
+
+  function docItemMeta(item) {
+    const fields = item.fields || {};
+    const bits = [t(`docs.type.${item.type}`)];
+    if (fields.fullName && fields.number) bits.push(fields.number);
+    return bits.join(' · ');
+  }
+
+  function docExpiryDates(item) {
+    const fields = item.fields || {};
+    return (EXPIRY_FIELDS[item.type] || [])
+      .map((field) => String(fields[field] || '').trim())
+      .filter(Boolean)
+      .sort();
+  }
+
+  function docExpired(item) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return docExpiryDates(item).some((iso) => {
+      const date = parseDayLocal(iso);
+      return !Number.isNaN(date.getTime()) && date < today;
+    });
+  }
+
+  function docListItem(item) {
+    const expiry = docExpiryDates(item)[0] || '';
+    const expired = docExpired(item);
+    const expiryHtml = expiry
+      ? `<small class="doc-list-expiry${expired ? ' is-expired' : ''}">${esc(expired ? t('docs.expiredHint', { date: fmtDay(expiry) }) : t('docs.expiryOn', { date: fmtDay(expiry) }))}</small>`
+      : '';
+    return `<button type="button" class="doc-list-item" data-doc-action="open" data-doc-id="${esc(item.id)}">
+      <span class="doc-list-main">
+        <span class="doc-list-name">${esc(docItemTitle(item))}</span>
+        <span class="doc-list-meta">${esc(docItemMeta(item))}</span>
+        ${expiryHtml}
+      </span>
+      <span class="doc-list-chevron" aria-hidden="true">›</span>
+    </button>`;
+  }
+
+  function docGroupMarkup(category, title, items) {
+    const addLabel = category === 'visa' ? t('docs.addVisa') : t('docs.addDocument');
+    const emptyLabel = category === 'visa' ? t('docs.noVisas') : t('docs.noDocuments');
+    return `<section class="doc-group">
+      <div class="doc-group-head">
+        <h1 class="doc-group-title">${esc(title)}</h1>
+        <button class="btn ghost doc-add-btn" type="button" data-doc-action="add" data-doc-category="${category}">＋ ${esc(addLabel)}</button>
+      </div>
+      ${items.length
+        ? `<div class="doc-list">${items.map(docListItem).join('')}</div>`
+        : `<p class="doc-empty">${esc(emptyLabel)}</p>`}
     </section>`;
   }
 
   function documentsMarkup() {
-    const docs = DOC_TYPES.map((type) => docFormHtml(type)).join('');
-    return `<section class="card panel" id="documents-panel">
-      <h2 class="settings-group-heading">${esc(t('settings.documentsTitle'))}</h2>
-      <h3 class="doc-section-title">${esc(t('docs.documentsTitle'))}</h3>
-      ${docs}
-      <h3 class="doc-section-title">${esc(t('docs.visasTitle'))}</h3>
-      ${docFormHtml('schengen')}
+    const items = documentsState.items || [];
+    return `<section class="card panel doc-page" id="documents-panel">
+      ${docGroupMarkup('document', t('docs.documentsTitle'), items.filter((item) => item.category === 'document'))}
+      ${docGroupMarkup('visa', t('docs.visasTitle'), items.filter((item) => item.category === 'visa'))}
       <p class="panel-sub doc-note">${esc(t('docs.manualOnly'))}</p>
     </section>`;
   }
 
-  function documentsPanel() {
-    return documentsMarkup();
+  function documentsChooserMarkup(category) {
+    const isVisa = category === 'visa';
+    const types = isVisa ? VISA_TYPES : DOCUMENT_TYPES;
+    return `<section class="card panel doc-page" id="documents-panel">
+      <button class="btn ghost doc-back" type="button" data-doc-action="back">‹ ${esc(t('docs.back'))}</button>
+      <h1 class="doc-detail-title">${esc(isVisa ? t('docs.chooseVisaType') : t('docs.chooseDocumentType'))}</h1>
+      <div class="doc-type-list">
+        ${types.map((type) => `<button class="doc-type-option" type="button" data-doc-action="new" data-doc-type="${type}"><span>${esc(t(`docs.type.${type}`))}</span><b aria-hidden="true">›</b></button>`).join('')}
+      </div>
+    </section>`;
   }
 
-  function renderDocumentsPanel() {
+  function documentsDetailMarkup(mode, type, id) {
+    if (!ALL_DOC_TYPES.includes(type)) {
+      return `<section class="card panel doc-page" id="documents-panel">
+        <button class="btn ghost doc-back" type="button" data-doc-action="back">‹ ${esc(t('docs.back'))}</button>
+        <p class="doc-empty">${esc(t('docs.notFound'))}</p>
+      </section>`;
+    }
+    const item = mode === 'edit' ? (documentsState.items || []).find((entry) => entry.id === id) : null;
+    if (mode === 'edit' && !item) {
+      return documentsLoaded
+        ? `<section class="card panel doc-page" id="documents-panel">
+            <button class="btn ghost doc-back" type="button" data-doc-action="back">‹ ${esc(t('docs.back'))}</button>
+            <p class="doc-empty">${esc(t('docs.notFound'))}</p>
+          </section>`
+        : `<section class="card panel doc-page" id="documents-panel"><p class="doc-empty">${esc(t('docs.loading'))}</p></section>`;
+    }
+    return `<section class="card panel doc-page" id="documents-panel">
+      <button class="btn ghost doc-back" type="button" data-doc-action="back">‹ ${esc(t('docs.back'))}</button>
+      <h1 class="doc-detail-title">${esc(t(mode === 'edit' ? 'docs.editTitle' : 'docs.addTitle', { type: t(`docs.type.${type}`) }))}</h1>
+      ${docFormHtml(type, item?.fields || {}, item)}
+    </section>`;
+  }
+
+  function renderDocumentsRoute() {
     const host = document.getElementById('documents-panel');
     if (!host) return;
+    const detail = parseRoute().detail || [];
+    const [sub, arg] = detail;
+    let markup;
+    const loading = `<section class="card panel doc-page" id="documents-panel"><p class="doc-empty">${esc(t('docs.loading'))}</p></section>`;
+    if (sub === 'choose') markup = documentsChooserMarkup(arg);
+    else if (sub === 'new') markup = documentsLoaded ? documentsDetailMarkup('new', arg, '') : loading;
+    else if (sub === 'edit') {
+      if (!documentsLoaded) markup = loading;
+      else {
+        const item = (documentsState.items || []).find((entry) => entry.id === arg);
+        markup = documentsDetailMarkup('edit', item?.type || '', arg);
+      }
+    } else markup = documentsMarkup();
     const tmp = document.createElement('div');
-    tmp.innerHTML = documentsMarkup();
-    host.replaceWith(tmp.firstElementChild);
-    bindDocumentsForms();
+    tmp.innerHTML = markup;
+    const page = tmp.firstElementChild;
+    if (!page.querySelector('#delete-confirm')) {
+      const confirmHost = document.createElement('div');
+      confirmHost.id = 'delete-confirm';
+      confirmHost.className = 'inline-confirm-host';
+      confirmHost.hidden = true;
+      page.append(confirmHost);
+    }
+    host.replaceWith(page);
+    bindDocumentsUI();
   }
 
-  function bindDocumentsForms() {
+  function clearDocFieldError(form, field) {
+    const input = form.elements[field];
+    const error = form.querySelector(`[data-doc-error="${field}"]`);
+    if (input) input.classList.remove('is-invalid');
+    if (error) { error.textContent = ''; error.hidden = true; }
+  }
+
+  function showDocFieldError(form, field, message) {
+    const input = form.elements[field];
+    const error = form.querySelector(`[data-doc-error="${field}"]`);
+    if (input) input.classList.add('is-invalid');
+    if (error) { error.textContent = message; error.hidden = false; }
+    input?.focus();
+  }
+
+  function bindDocumentsUI() {
     document.querySelectorAll('.doc-form').forEach((form) => {
+      form.querySelectorAll('input').forEach((input) => {
+        input.addEventListener('input', () => clearDocFieldError(form, input.name));
+      });
       form.addEventListener('submit', (event) => { event.preventDefault(); submitDocument(form); });
+    });
+    document.querySelectorAll('[data-doc-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const action = button.dataset.docAction;
+        if (action === 'add') {
+          navigate(`#/settings/documents/choose/${button.dataset.docCategory}`);
+        } else if (action === 'new') {
+          navigate(`#/settings/documents/new/${button.dataset.docType}`);
+        } else if (action === 'open') {
+          navigate(`#/settings/documents/edit/${button.dataset.docId}`);
+        } else if (action === 'back') {
+          closeInlineConfirm();
+          replaceHash('#/settings/documents');
+          render();
+        } else if (action === 'delete') {
+          deleteDocument(button.dataset.docId);
+        }
+      });
     });
   }
 
   async function submitDocument(form) {
     const type = form.dataset.docType;
+    const mode = form.dataset.docMode;
+    const id = form.dataset.docId;
     const fields = DOC_FIELDS[type] || [];
     const record = {};
     for (const field of fields) {
-      const input = form.elements[field];
-      record[field] = String(input?.value ?? '').trim();
+      const raw = String(form.elements[field]?.value ?? '').trim();
+      if (DATE_FIELDS.has(field)) {
+        const iso = raw ? parseDocDateInput(raw) : '';
+        if (raw && !iso) {
+          showDocFieldError(form, field, t('docs.errDate', { format: dateFormatExample() }));
+          return;
+        }
+        record[field] = iso;
+      } else {
+        record[field] = raw;
+      }
     }
-    documentsState = { ...documentsState, [type]: record };
+    const existing = mode === 'edit' ? (documentsState.items || []).find((item) => item.id === id) : null;
+    const item = {
+      id: existing?.id || id || newDocumentId(),
+      category: categoryForType(type),
+      type,
+      fields: record,
+    };
+    const items = existing
+      ? documentsState.items.map((entry) => (entry.id === item.id ? item : entry))
+      : [...(documentsState.items || []), item];
+    documentsState = { version: 2, items };
     try {
       await api('/api/me/documents', { method: 'PUT', body: { documents: documentsState } });
       toast(t('docs.savedToast'));
-    } catch (error) { toast(error.message, 'error'); }
+      replaceHash('#/settings/documents');
+      render();
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  }
+
+  async function deleteDocument(id) {
+    const item = (documentsState.items || []).find((entry) => entry.id === id);
+    if (!item) return;
+    showInlineConfirm(
+      () => t('docs.deleteConfirm', { name: docItemTitle(item) }),
+      async () => {
+        const previous = documentsState;
+        documentsState = { version: 2, items: previous.items.filter((entry) => entry.id !== id) };
+        try {
+          await api('/api/me/documents', { method: 'PUT', body: { documents: documentsState } });
+          toast(t('docs.deletedToast'));
+          replaceHash('#/settings/documents');
+          render();
+        } catch (error) {
+          documentsState = previous;
+          toast(error.message, 'error');
+        }
+      },
+    );
+    requestAnimationFrame(() => {
+      document.getElementById('delete-confirm')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  }
+
+  function documentsPanel() {
+    return '<section id="documents-panel"></section>';
   }
 
     const panel = (id, html) => (section === id || (publicView && id === 'language')) ? html : '';
@@ -4723,7 +5019,7 @@
         </main>
       </div>`;
 
-    if (!publicView && section === 'documents') { bindDocumentsForms(); loadDocuments(); }
+    if (!publicView && section === 'documents') { renderDocumentsRoute(); loadDocuments(); }
 
     app.querySelectorAll('[data-dismiss-status]').forEach((button) => {
       button.addEventListener('click', () => {
