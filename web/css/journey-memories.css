@@ -1138,6 +1138,51 @@
   margin-top: 10px;
 }
 
+/* 日期时间询问：专用控件替代聊天输入框 */
+.chat-time-options .chat-addr-list {
+  margin-top: 10px;
+}
+
+.chat-time-hint {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.chat-time-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.chat-time-fields[hidden] {
+  display: none;
+}
+
+.chat-time-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 140px;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.chat-time-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong, var(--muted));
+  border-radius: 12px;
+  background: var(--glass-card-strong, var(--card));
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
 .btn:disabled,
 .chat-send:disabled {
   opacity: 0.5;

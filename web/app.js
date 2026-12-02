@@ -1369,7 +1369,14 @@
         planState.text = draft.text || '';
         planState.items = Array.isArray(draft.items) ? draft.items : [];
         planState.messages = Array.isArray(draft.messages)
-          ? draft.messages.map((message) => ({ role: message.role, content: message.content }))
+          ? draft.messages.map((message) => ({
+              role: message.role,
+              content: message.content,
+              ...(message.displayContent ? { displayContent: message.displayContent } : {}),
+              ...(message.displayDetail ? { displayDetail: message.displayDetail } : {}),
+              ...(message.addressReply ? { addressReply: true } : {}),
+              ...(message.timeReply ? { timeReply: true } : {}),
+            }))
           : draft.text
             ? [{ role: 'user', content: draft.text }]
             : [];
@@ -1382,6 +1389,12 @@
         planState.departAddress = draft.departAddress || null;
         planState.returnAddress = draft.returnAddress || null;
         planState.addressStage = draft.addressStage || 'idle';
+        planState.timeStage = draft.timeStage || 'idle';
+        planState.timePrompt = draft.timePrompt || null;
+        planState.departDateRange = draft.departDateRange || null;
+        planState.departTimeRange = draft.departTimeRange || null;
+        planState.returnDateRange = draft.returnDateRange || null;
+        planState.returnTimeRange = draft.returnTimeRange || null;
       } else if (currentRouteName !== 'new') {
         resetPlanState();
       }
@@ -2456,6 +2469,14 @@
     addressPrompt: null,
     addressChoice: null,
     addressStage: 'idle',
+    // 日期时间询问：出发日期 / 出发时间 / 返回日期 / 返回时间，分开四次用专用控件询问。
+    timeStage: 'idle',
+    timePrompt: null,
+    timeChoice: null,
+    departDateRange: null,
+    departTimeRange: null,
+    returnDateRange: null,
+    returnTimeRange: null,
   };
   // 跳去常用地址页 / 地图选点时暂存整个计划，返回后原样恢复。
   let planStateSnapshot = null;
@@ -2485,6 +2506,13 @@
     planState.addressPrompt = null;
     planState.addressChoice = null;
     planState.addressStage = 'idle';
+    planState.timeStage = 'idle';
+    planState.timePrompt = null;
+    planState.timeChoice = null;
+    planState.departDateRange = null;
+    planState.departTimeRange = null;
+    planState.returnDateRange = null;
+    planState.returnTimeRange = null;
     // splitPreferred 保留用户偏好，不在每次重置时清掉
   }
 
@@ -2794,10 +2822,255 @@
     planState.addressPrompt = null;
     planState.addressStage = kind === 'depart' ? 'await-return' : 'done';
     planState.messages.push({ role: 'user', content: text, displayContent, displayDetail: detail, addressReply: true });
+    if (kind === 'return') {
+      // 出发/返回地点确认后，仿照其方式分开四次询问日期时间。
+      planState.busy = false;
+      storeDraft();
+      startTimeFlow();
+      return;
+    }
     planState.busy = true;
     storeDraft();
     renderNewJourney();
     runChatTurn();
+  }
+
+  // ---- date/time prompts: departure date / departure time / return date / return time ----------
+  // 仿照出发地 / 返回地：用专用控件替代聊天框，分开四次询问；日期暂不确定时跳过对应的时间区间。
+
+  const TIME_ASK_KEYS = {
+    'depart-date': 'plan.askDepartDate',
+    'depart-time': 'plan.askDepartTime',
+    'return-date': 'plan.askReturnDate',
+    'return-time': 'plan.askReturnTime',
+  };
+  const TIME_MSG_KEYS = {
+    'depart-date': 'plan.timeMsgDepartDate',
+    'depart-time': 'plan.timeMsgDepartTime',
+    'return-date': 'plan.timeMsgReturnDate',
+    'return-time': 'plan.timeMsgReturnTime',
+  };
+
+  function timeAskKey(kind) { return TIME_ASK_KEYS[kind] || 'plan.askDepartDate'; }
+  function timeMsgKey(kind) { return TIME_MSG_KEYS[kind] || 'plan.timeMsgDepartDate'; }
+
+  /** Start the four-question time flow once departure/return addresses are settled. */
+  function startTimeFlow() {
+    if (planState.timeStage !== 'idle') return;
+    planState.timeStage = 'await-depart-date';
+    askTime('depart-date');
+  }
+
+  /** Show one time question with its dedicated panel, replacing the chat input. */
+  function askTime(kind) {
+    planState.timePrompt = kind;
+    planState.timeStage = `await-${kind}`;
+    planState.timeChoice = { mode: 'range' };
+    planState.messages.push({ role: 'assistant', content: t(timeAskKey(kind)) });
+    storeDraft();
+    renderNewJourney();
+  }
+
+  function pushTimeUserMessage(text) {
+    planState.messages.push({ role: 'user', content: text, timeReply: true });
+  }
+
+  /** Finish the four questions and let the plan extractor see the collected dates. */
+  function finishTimeFlow() {
+    planState.timePrompt = null;
+    planState.timeStage = 'done';
+    planState.timeChoice = null;
+    planState.busy = true;
+    storeDraft();
+    renderNewJourney();
+    runChatTurn();
+  }
+
+  function timeChoiceMarkup(kind) {
+    const isDate = kind.endsWith('-date');
+    const choice = planState.timeChoice || { mode: 'range' };
+    const mode = choice.mode || 'range';
+    const stored = kind === 'depart-date' ? planState.departDateRange
+      : kind === 'depart-time' ? planState.departTimeRange
+      : kind === 'return-date' ? planState.returnDateRange
+      : planState.returnTimeRange;
+    const dateRange = kind === 'depart-time' ? planState.departDateRange : planState.returnDateRange;
+    const firstDay = dateRange && !dateRange.uncertain ? (dateRange.start || '') : '';
+    const lastDay = dateRange && !dateRange.uncertain ? (dateRange.end || dateRange.start || '') : '';
+    const rangeHint = isDate ? t('plan.timeDateHint') : t('plan.timeRangeHint', { firstDay, lastDay });
+
+    const optionRow = (key, label, active) => `
+      <div class="chat-addr-option${active ? ' active' : ''}" role="button" tabindex="0" data-action="plan-time-mode" data-option="${key}">
+        <span class="chat-addr-radio" aria-hidden="true"></span>
+        <span class="chat-addr-label">${esc(label)}</span>
+      </div>`;
+
+    let fields;
+    if (isDate) {
+      const startRaw = choice.startDate ?? (stored && !stored.uncertain ? (stored.start || '') : '');
+      const endRaw = choice.endDate ?? (stored && !stored.uncertain ? (stored.end || stored.start || '') : '');
+      const startVal = esc(startRaw);
+      const endVal = esc(endRaw);
+      fields = `
+        <div class="chat-time-fields"${mode === 'uncertain' ? ' hidden' : ''}>
+          <label class="chat-time-label">${esc(t('plan.timeStartDate'))}
+            <input type="date" class="chat-time-input" data-time-field="start-date" value="${startVal}" />
+          </label>
+          <label class="chat-time-label">${esc(t('plan.timeEndDate'))}
+            <input type="date" class="chat-time-input" data-time-field="end-date" value="${endVal}" />
+          </label>
+        </div>`;
+    } else {
+      const startRaw = choice.startTime ?? (stored && !stored.uncertain && !stored.allDay ? (stored.start || '') : '');
+      const endRaw = choice.endTime ?? (stored && !stored.uncertain && !stored.allDay ? (stored.end || '') : '');
+      const startVal = esc(startRaw);
+      const endVal = esc(endRaw);
+      fields = `
+        <div class="chat-time-fields"${mode === 'range' ? '' : ' hidden'}>
+          <label class="chat-time-label">${esc(t('plan.timeStartTime'))}
+            <input type="time" class="chat-time-input" data-time-field="start-time" value="${startVal}" />
+          </label>
+          <label class="chat-time-label">${esc(t('plan.timeEndTime'))}
+            <input type="time" class="chat-time-input" data-time-field="end-time" value="${endVal}" />
+          </label>
+        </div>`;
+    }
+
+    const rows = isDate
+      ? [
+          optionRow('range', t('plan.timeOptRangeDate'), mode === 'range'),
+          optionRow('uncertain', t('plan.timeOptUncertain'), mode === 'uncertain'),
+        ].join('')
+      : [
+          optionRow('range', t('plan.timeOptRangeTime'), mode === 'range'),
+          optionRow('all-day', t('plan.timeOptAllDay'), mode === 'all-day'),
+          optionRow('uncertain', t('plan.timeOptUncertain'), mode === 'uncertain'),
+        ].join('');
+
+    return `<div class="chat-address-options chat-time-options" data-time-kind="${kind}">
+      <p class="chat-time-hint">${esc(rangeHint)}</p>
+      ${fields}
+      <div class="chat-addr-list">${rows}</div>
+      <button type="button" class="btn primary chat-addr-submit" data-action="plan-time-submit">${esc(t('plan.addrSubmit'))}</button>
+    </div>`;
+  }
+
+  /** Keep typed field values across re-renders when the user toggles options. */
+  function syncTimeChoiceFromDom() {
+    const panel = document.querySelector('.chat-time-options');
+    if (!panel) return;
+    const read = (name) => String(panel.querySelector(`[data-time-field="${name}"]`)?.value || '').trim();
+    const kind = panel.dataset.timeKind || '';
+    const tc = planState.timeChoice || { mode: 'range' };
+    if (kind.endsWith('-date')) {
+      tc.startDate = read('start-date');
+      tc.endDate = read('end-date');
+    } else {
+      tc.startTime = read('start-time');
+      tc.endTime = read('end-time');
+    }
+    planState.timeChoice = tc;
+  }
+
+  /** Validate one time-range panel submission. */
+  function readTimeChoice(kind, val) {
+    const isDate = kind.endsWith('-date');
+    const mode = planState.timeChoice?.mode || 'range';
+    if (mode === 'uncertain') return { uncertain: true };
+    if (!isDate && mode === 'all-day') return { allDay: true };
+    if (isDate) {
+      const start = val('start-date');
+      const end = val('end-date') || start;
+      if (!start) return null;
+      if (end < start) return { error: t('plan.errOrder') };
+      return { start, end };
+    }
+    const start = val('start-time');
+    const end = val('end-time');
+    if (!start || !end) return null;
+    // Single-day ranges need an ordered time span; multi-day ranges only need
+    // a start time on the first day and an end time on the last day.
+    const dateRange = kind === 'depart-time' ? planState.departDateRange : planState.returnDateRange;
+    const firstDay = dateRange?.start || '';
+    const lastDay = dateRange?.end || firstDay;
+    if (firstDay && lastDay === firstDay && end < start) return { error: t('plan.errOrder') };
+    return { start, end };
+  }
+
+  function submitPlanTimeChoice() {
+    const kind = planState.timePrompt;
+    if (!kind || planState.busy) return;
+    const panel = document.querySelector('.chat-time-options');
+    const val = (name) => String(panel?.querySelector(`[data-time-field="${name}"]`)?.value || '').trim();
+    const result = readTimeChoice(kind, val);
+    if (!result) {
+      toast(t(kind.endsWith('-date') ? 'plan.errDateRequired' : 'plan.errTimeRequired'), 'error');
+      return;
+    }
+    if (result.error) {
+      toast(result.error, 'error');
+      return;
+    }
+
+    const uncertain = Boolean(result.uncertain);
+    const join = t('plan.timeJoin');
+    let rangeText;
+    let stored;
+    if (uncertain) {
+      rangeText = t('plan.timeOptUncertain');
+      stored = { uncertain: true };
+    } else if (result.allDay) {
+      rangeText = t('plan.timeOptAllDay');
+      stored = { allDay: true };
+    } else if (kind.endsWith('-date')) {
+      rangeText = result.start === result.end ? result.start : `${result.start} ${join} ${result.end}`;
+      stored = { start: result.start, end: result.end };
+    } else {
+      const dateRange = kind === 'depart-time' ? planState.departDateRange : planState.returnDateRange;
+      const firstDay = dateRange?.start || '';
+      const lastDay = dateRange?.end || firstDay;
+      const startDt = `${firstDay} ${result.start}`.trim();
+      const endDt = `${lastDay} ${result.end}`.trim();
+      rangeText = `${startDt} ${join} ${endDt}`;
+      stored = { start: result.start, end: result.end };
+    }
+
+    // 结构化保存 + 以自然语言写入对话，交给行程提取使用。
+    if (kind === 'depart-date') planState.departDateRange = stored;
+    else if (kind === 'depart-time') planState.departTimeRange = stored;
+    else if (kind === 'return-date') planState.returnDateRange = stored;
+    else planState.returnTimeRange = stored;
+    pushTimeUserMessage(t(timeMsgKey(kind), { range: rangeText }));
+
+    planState.timeChoice = null;
+    planState.timePrompt = null;
+
+    if (kind === 'depart-date') {
+      if (uncertain) {
+        // 出发日期暂不确定：不再询问出发时间区间。
+        planState.departTimeRange = null;
+        askTime('return-date');
+      } else {
+        askTime('depart-time');
+      }
+      return;
+    }
+    if (kind === 'depart-time') {
+      askTime('return-date');
+      return;
+    }
+    if (kind === 'return-date') {
+      if (uncertain) {
+        // 返回日期暂不确定：不再询问返回时间区间。
+        planState.returnTimeRange = null;
+        finishTimeFlow();
+      } else {
+        askTime('return-time');
+      }
+      return;
+    }
+    // kind === 'return-time'
+    finishTimeFlow();
   }
 
   /** Local drafts keep a plan alive when the user leaves the page. */
@@ -2851,6 +3124,7 @@
           displayContent: message.displayContent || '',
           displayDetail: message.displayDetail || '',
           addressReply: Boolean(message.addressReply),
+          timeReply: Boolean(message.timeReply),
         })),
       items,
       departTime: depart,
@@ -2863,6 +3137,12 @@
       departAddress: planState.departAddress,
       returnAddress: planState.returnAddress,
       addressStage: planState.addressStage,
+      timeStage: planState.timeStage,
+      timePrompt: planState.timePrompt,
+      departDateRange: planState.departDateRange,
+      departTimeRange: planState.departTimeRange,
+      returnDateRange: planState.returnDateRange,
+      returnTimeRange: planState.returnTimeRange,
     };
     const list = loadDrafts().filter((entry) => entry.id !== draft.id);
     list.unshift(draft);
@@ -3005,10 +3285,12 @@
           </div>
         </div>
         <div class="plan-pages" id="plan-pages">
-          <section class="plan-page plan-chat-page${plan.addressPrompt && !plan.busy ? ' has-address-options' : ''}" role="tabpanel" aria-label="${t('plan.tabChat')}">
+          <section class="plan-page plan-chat-page${(plan.addressPrompt || plan.timePrompt) && !plan.busy ? ' has-address-options' : ''}" role="tabpanel" aria-label="${t('plan.tabChat')}">
             <div class="chat-messages plan-edge-fade" id="chat-messages"><div class="chat-messages-inner">${chatMarkup()}</div></div>
             ${
-              plan.addressPrompt && !plan.busy
+              plan.timePrompt && !plan.busy
+                ? timeChoiceMarkup(plan.timePrompt)
+                : plan.addressPrompt && !plan.busy
                 ? addressChoiceMarkup(plan.addressPrompt)
                 : `<form class="chat-composer" id="chat-form">
                     <textarea id="chat-input" rows="1" maxlength="500" placeholder="${placeholder}" aria-label="${t('plan.send')}" ${plan.busy ? 'disabled' : ''}></textarea>
@@ -3144,7 +3426,7 @@
   }
 
   function sendChatMessage() {
-    if (planState.busy || planState.addressPrompt) return;
+    if (planState.busy || planState.addressPrompt || planState.timePrompt) return;
     const input = document.getElementById('chat-input');
     // 一开始的灰色示例可以直接点发送；聊起来后的「回复小熊猫」只是输入提示。
     const typed = String(input?.value ?? '').trim();
@@ -5370,6 +5652,17 @@
       }
       case 'plan-addr-submit':
         submitPlanAddressChoice();
+        break;
+      case 'plan-time-mode': {
+        if (planState.busy || !planState.timePrompt) break;
+        syncTimeChoiceFromDom();
+        if (!planState.timeChoice) planState.timeChoice = { mode: 'range' };
+        planState.timeChoice.mode = target.dataset.option || 'range';
+        renderNewJourney();
+        break;
+      }
+      case 'plan-time-submit':
+        submitPlanTimeChoice();
         break;
       case 'plan-addr-cancel':
         planAddressRequest = null;
