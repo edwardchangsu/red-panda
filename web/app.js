@@ -391,6 +391,62 @@
       </div>`;
   }
 
+  function isNumberFormatFollowingSystem() {
+    return isRegionFollowingSystem('groupSeparator') && isRegionFollowingSystem('decimalSeparator');
+  }
+
+  function setNumberFormat(mode) {
+    const current = getRegionPrefs();
+    const raw = getRawRegionPreferences();
+    const desired = { ...raw };
+    for (const name of REGION_KEYS) if (!desired[name]) desired[name] = REGION_SYSTEM;
+    const locale = getLocale();
+    if (mode === 'system') {
+      desired.groupSeparator = REGION_SYSTEM;
+      desired.decimalSeparator = REGION_SYSTEM;
+    } else {
+      const systemNext = normalizeRegionPreferences({ ...desired, groupSeparator: REGION_SYSTEM, decimalSeparator: REGION_SYSTEM }, locale);
+      desired.groupSeparator = desired.groupSeparator === REGION_SYSTEM || !desired.groupSeparator
+        ? systemNext.groupSeparator
+        : desired.groupSeparator;
+      desired.decimalSeparator = desired.decimalSeparator === REGION_SYSTEM || !desired.decimalSeparator
+        ? systemNext.decimalSeparator
+        : desired.decimalSeparator;
+      if (desired.groupSeparator === desired.decimalSeparator) {
+        desired.groupSeparator = current.groupSeparator === ',' ? '.' : ',';
+      }
+    }
+    const next = normalizeRegionPreferences(desired, locale);
+    const scroll = captureScrollPosition();
+    saveRegionPreferences(desired, next);
+    render({ animate: false });
+    restoreScrollPosition(scroll);
+  }
+
+  function regionNumberFormatSetting() {
+    const active = isNumberFormatFollowingSystem();
+    return `
+      <div class="region-setting">
+        <div class="language-choice-list region-choice-list region-mode-list" role="radiogroup" aria-label="${esc(t('settings.regionNumberTitle'))}">
+          <button type="button" class="language-choice${active ? ' is-selected' : ''}" data-region-number-mode="system" role="radio" aria-checked="${active}"><span class="language-choice-name">${esc(t('settings.regionFollowSystem'))}</span><span class="language-radio" aria-hidden="true"></span></button>
+          <button type="button" class="language-choice${active ? '' : ' is-selected'}" data-region-number-mode="custom" role="radio" aria-checked="${!active}"><span class="language-choice-name">${esc(t('settings.regionCustom'))}</span><span class="language-radio" aria-hidden="true"></span></button>
+        </div>
+        ${active ? '' : `
+          <div class="region-number-row">
+            <span class="region-number-label">${esc(t('settings.regionGroupSeparatorTitle'))}</span>
+            ${regionChoiceList('group', t('settings.regionGroupSeparatorTitle'), getRegionPrefs().groupSeparator, [
+              [',', esc(t('settings.regionSeparatorComma'))],
+              ['.', esc(t('settings.regionSeparatorDot'))],
+            ])}
+            <span class="region-number-label">${esc(t('settings.regionDecimalSeparatorTitle'))}</span>
+            ${regionChoiceList('decimal', t('settings.regionDecimalSeparatorTitle'), getRegionPrefs().decimalSeparator, [
+              [',', esc(t('settings.regionSeparatorComma'))],
+              ['.', esc(t('settings.regionSeparatorDot'))],
+            ])}
+          </div>`}
+      </div>`;
+  }
+
   function regionSetting(key, title, customMarkup) {
     const active = isRegionFollowingSystem(key);
     return `
@@ -444,20 +500,7 @@
         </div>
         <div class="region-section">
           <h2 class="settings-group-heading">${esc(t('settings.regionNumberTitle'))}</h2>
-          <div class="region-number-row">
-            <span class="region-number-label">${esc(t('settings.regionGroupSeparatorTitle'))}</span>
-            ${regionSetting('groupSeparator', t('settings.regionGroupSeparatorTitle'), regionChoiceList('group', t('settings.regionGroupSeparatorTitle'), prefs.groupSeparator, [
-              [',', esc(t('settings.regionSeparatorComma'))],
-              ['.', esc(t('settings.regionSeparatorDot'))],
-            ]))}
-          </div>
-          <div class="region-number-row">
-            <span class="region-number-label">${esc(t('settings.regionDecimalSeparatorTitle'))}</span>
-            ${regionSetting('decimalSeparator', t('settings.regionDecimalSeparatorTitle'), regionChoiceList('decimal', t('settings.regionDecimalSeparatorTitle'), prefs.decimalSeparator, [
-              [',', esc(t('settings.regionSeparatorComma'))],
-              ['.', esc(t('settings.regionSeparatorDot'))],
-            ]))}
-          </div>
+          ${regionNumberFormatSetting()}
         </div>
         <div class="region-preview" role="group" aria-label="${esc(t('settings.regionPreviewTitle'))}">
           <h2 class="settings-group-heading">${esc(t('settings.regionPreviewTitle'))}</h2>
@@ -6195,6 +6238,11 @@
     const themeTarget = event.target.closest('[data-theme-choice]');
     if (themeTarget) {
       setThemeMode(themeTarget.dataset.themeChoice);
+      return;
+    }
+    const regionNumberModeTarget = event.target.closest('[data-region-number-mode]');
+    if (regionNumberModeTarget) {
+      setNumberFormat(regionNumberModeTarget.dataset.regionNumberMode);
       return;
     }
     const regionModeTarget = event.target.closest('[data-region-mode]');

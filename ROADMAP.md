@@ -128,3 +128,4 @@
 - 2026-12-03：语言与地区每个设置项增加“跟随系统”。语言 `system`、日期格式 `system`、时间格式 `system`、货币 `system`、数字分隔符 `system`、小数点 `system`；跟随系统时隐藏原有自定义选项，不跟随时恢复原选项。语言跟随系统按 `navigator.languages/Intl` 解析，系统语言非中文/德文一律英文；日期/时间/货币/分隔符按系统区域尽力使用 `Intl`。Service Worker 缓存 `red-panda-shell-v7`。`node --check`+`node --test` 全过（71/71）。
 - 2026-12-03：护照表单删除“性别”“出生地”两栏（并移除 `sex` / `placeOfBirth` 数据与三语文案）；所有证件/签证日期改用系统日期控件设置，不再手输。日期仍存 ISO `YYYY-MM-DD`，可见显示遵循“语言与地区”`dateFormat`；Service Worker 缓存 `red-panda-shell-v8`。`node --check`+`node --test` 全过（71/71）；Chromium 验证 `dmy` 显示、控件保存与列表回填。
 - 2026-12-03：中文界面将香港、澳门、台湾地区名分别改称“中国香港”“中国澳门”“中国台湾”；Service Worker 缓存 `red-panda-shell-v9`。
+- 2026-12-03：数字格式合并为单一设置项，与其他项统一“跟随系统/自定义”；自定义时显示分隔符与小数点原选项，跟随系统时隐藏。Service Worker 缓存 `red-panda-shell-v11`。`node --check`+`node --test` 全过（71/71）。
