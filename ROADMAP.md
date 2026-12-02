@@ -129,3 +129,4 @@
 - 2026-12-03：护照表单删除“性别”“出生地”两栏（并移除 `sex` / `placeOfBirth` 数据与三语文案）；所有证件/签证日期改用系统日期控件设置，不再手输。日期仍存 ISO `YYYY-MM-DD`，可见显示遵循“语言与地区”`dateFormat`；Service Worker 缓存 `red-panda-shell-v8`。`node --check`+`node --test` 全过（71/71）；Chromium 验证 `dmy` 显示、控件保存与列表回填。
 - 2026-12-03：中文界面将香港、澳门、台湾地区名分别改称“中国香港”“中国澳门”“中国台湾”；Service Worker 缓存 `red-panda-shell-v9`。
 - 2026-12-03：数字格式合并为单一设置项，与其他项统一“跟随系统/自定义”；自定义时显示分隔符与小数点原选项，跟随系统时隐藏。Service Worker 缓存 `red-panda-shell-v11`。`node --check`+`node --test` 全过（71/71）。
+- 2026-12-03：“跟随系统”改为原生 checkbox + role=switch 开关；移除“自定义”按钮，关闭开关仅显示原有自定义选项；语言、日期、时间、货币、数字格式统一。Service Worker 缓存 `red-panda-shell-v12`。`node --check`+`node --test` 全过（71/71）。

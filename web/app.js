@@ -278,17 +278,25 @@
     return text;
   }
 
+  function systemSwitchMarkup(kind, key, title, active) {
+    return `
+      <label class="region-switch">
+        <input type="checkbox" role="switch" data-system-switch data-system-kind="${kind}" data-system-key="${key}" aria-checked="${active}" aria-label="${esc(title)}" ${active ? 'checked' : ''} />
+        <span class="region-switch-track" aria-hidden="true"><span class="region-switch-thumb"></span></span>
+        <span class="region-switch-label">${esc(t('settings.regionFollowSystem'))}</span>
+      </label>`;
+  }
+
   function languageSwitcher() {
     const rawSaved = localStorage.getItem(STORAGE.lang);
     const followingSystem = rawSaved === null || rawSaved === 'system';
     const active = getLocale();
-    const systemLabel = esc(t('settings.regionFollowSystem'));
     return `
-      <div class="language-choice-list" role="radiogroup" aria-label="${esc(t('lang.label'))}">
-        <button type="button" class="language-choice${followingSystem ? ' is-selected' : ''}" data-lang="system" role="radio" aria-checked="${followingSystem}"><span class="language-choice-name">${systemLabel}</span><span class="language-radio" aria-hidden="true"></span></button>
-        <button type="button" class="language-choice${followingSystem ? '' : ' is-selected'}" data-lang-mode="custom" data-lang-value="${active}" role="radio" aria-checked="${!followingSystem}"><span class="language-choice-name">${esc(t('settings.regionCustom'))}</span><span class="language-radio" aria-hidden="true"></span></button>
-        ${followingSystem ? '' : LOCALE_KEYS.map((key) => `<button type="button" class="language-choice${key === active ? ' is-selected' : ''}" data-lang="${key}" role="radio" aria-checked="${key === active}"><span class="language-choice-name">${I18N[key].langName}</span><span class="language-radio" aria-hidden="true"></span></button>`).join('')}
-      </div>`;
+      ${systemSwitchMarkup('language', '', t('lang.label'), followingSystem)}
+      ${followingSystem ? '' : `<div class="language-choice-list" role="radiogroup" aria-label="${esc(t('lang.label'))}">
+        ${LOCALE_KEYS.map((key) => `<button type="button" class="language-choice${key === active ? ' is-selected' : ''}" data-lang="${key}" role="radio" aria-checked="${key === active}"><span class="language-choice-name">${I18N[key].langName}</span><span class="language-radio" aria-hidden="true"></span></button>`).join('')}
+      </div>`}
+    `;
   }
 
   function authLanguageSwitcher() {
@@ -427,10 +435,7 @@
     const active = isNumberFormatFollowingSystem();
     return `
       <div class="region-setting">
-        <div class="language-choice-list region-choice-list region-mode-list" role="radiogroup" aria-label="${esc(t('settings.regionNumberTitle'))}">
-          <button type="button" class="language-choice${active ? ' is-selected' : ''}" data-region-number-mode="system" role="radio" aria-checked="${active}"><span class="language-choice-name">${esc(t('settings.regionFollowSystem'))}</span><span class="language-radio" aria-hidden="true"></span></button>
-          <button type="button" class="language-choice${active ? '' : ' is-selected'}" data-region-number-mode="custom" role="radio" aria-checked="${!active}"><span class="language-choice-name">${esc(t('settings.regionCustom'))}</span><span class="language-radio" aria-hidden="true"></span></button>
-        </div>
+        ${systemSwitchMarkup('number', '', t('settings.regionNumberTitle'), active)}
         ${active ? '' : `
           <div class="region-number-row">
             <span class="region-number-label">${esc(t('settings.regionGroupSeparatorTitle'))}</span>
@@ -451,10 +456,7 @@
     const active = isRegionFollowingSystem(key);
     return `
       <div class="region-setting">
-        <div class="language-choice-list region-choice-list region-mode-list" role="radiogroup" aria-label="${esc(title)}">
-          <button type="button" class="language-choice${active ? ' is-selected' : ''}" data-region-mode="system" data-region-key="${key}" role="radio" aria-checked="${active}"><span class="language-choice-name">${esc(t('settings.regionFollowSystem'))}</span><span class="language-radio" aria-hidden="true"></span></button>
-          <button type="button" class="language-choice${active ? '' : ' is-selected'}" data-region-mode="custom" data-region-key="${key}" role="radio" aria-checked="${!active}"><span class="language-choice-name">${esc(t('settings.regionCustom'))}</span><span class="language-radio" aria-hidden="true"></span></button>
-        </div>
+        ${systemSwitchMarkup('region', key, title, active)}
         ${active ? '' : customMarkup}
       </div>`;
   }
@@ -6529,6 +6531,24 @@
 
   app.addEventListener('click', handleAction);
   app.addEventListener('change', async event => {
+    const systemSwitch = event.target.closest('[data-system-switch]');
+    if (systemSwitch) {
+      const kind = systemSwitch.dataset.systemKind;
+      const key = systemSwitch.dataset.systemKey;
+      const active = systemSwitch.checked;
+      if (kind === 'language') {
+        setLocale(active ? 'system' : (getLocale() || 'zh'));
+      } else if (kind === 'number') {
+        setNumberFormat(active ? 'system' : 'custom');
+      } else if (kind === 'region') {
+        if (active) setRegionPreference(key, REGION_SYSTEM);
+        else {
+          const current = getRegionPrefs()[key];
+          setRegionPreference(key, key === 'dateFormat' && current === 'locale' ? 'ymd' : current);
+        }
+      }
+      return;
+    }
     if (event.target.id !== 'backup-file' || !event.target.files?.[0]) return;
     const file = event.target.files[0];
     event.target.value = '';

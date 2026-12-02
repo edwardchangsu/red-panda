@@ -726,3 +726,81 @@
   opacity: 0;
   cursor: pointer;
 }
+
+/* 语言与地区：跟随系统开关；关闭时仅展示原有自定义选项 */
+.region-setting {
+  gap: 12px;
+}
+
+.region-switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 4px 0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.region-switch input[type="checkbox"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.region-switch-track {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  order: 2;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: background 0.18s ease;
+}
+
+.region-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fffdf9;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  transition: transform 0.18s ease;
+}
+
+.region-switch-label {
+  order: 1;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.region-switch input[type="checkbox"]:checked + .region-switch-track {
+  background: var(--seal);
+}
+
+.region-switch input[type="checkbox"]:checked + .region-switch-track .region-switch-thumb {
+  transform: translateX(18px);
+}
+
+.region-switch input[type="checkbox"]:focus-visible + .region-switch-track {
+  box-shadow: 0 0 0 4px rgba(168, 58, 44, 0.12);
+}
+
+.region-switch + .language-choice-list,
+.region-switch + .region-choice-list,
+.region-switch + .region-number-row {
+  margin-top: 4px;
+}
