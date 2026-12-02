@@ -286,6 +286,7 @@
     return `
       <div class="language-choice-list" role="radiogroup" aria-label="${esc(t('lang.label'))}">
         <button type="button" class="language-choice${followingSystem ? ' is-selected' : ''}" data-lang="system" role="radio" aria-checked="${followingSystem}"><span class="language-choice-name">${systemLabel}</span><span class="language-radio" aria-hidden="true"></span></button>
+        <button type="button" class="language-choice${followingSystem ? '' : ' is-selected'}" data-lang-mode="custom" data-lang-value="${active}" role="radio" aria-checked="${!followingSystem}"><span class="language-choice-name">${esc(t('settings.regionCustom'))}</span><span class="language-radio" aria-hidden="true"></span></button>
         ${followingSystem ? '' : LOCALE_KEYS.map((key) => `<button type="button" class="language-choice${key === active ? ' is-selected' : ''}" data-lang="${key}" role="radio" aria-checked="${key === active}"><span class="language-choice-name">${I18N[key].langName}</span><span class="language-radio" aria-hidden="true"></span></button>`).join('')}
       </div>`;
   }
@@ -6184,6 +6185,11 @@
     const langTarget = event.target.closest('[data-lang]');
     if (langTarget) {
       setLocale(langTarget.dataset.lang);
+      return;
+    }
+    const langModeTarget = event.target.closest('[data-lang-mode="custom"]');
+    if (langModeTarget) {
+      setLocale(langModeTarget.dataset.langValue || getLocale());
       return;
     }
     const themeTarget = event.target.closest('[data-theme-choice]');
