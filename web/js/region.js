@@ -174,9 +174,16 @@
       ? options.dateFormat
       : defaultsForLocale(options.localeKey || 'en').dateFormat;
 
-    if (dateFormat === 'locale' || dateFormat === FOLLOW_SYSTEM) {
-      const systemLocale = systemLocaleTag(locale);
-      return new Intl.DateTimeFormat(systemLocale, {
+    // 「跟随语言」用应用所选语言（如 de-DE），不再被系统语言覆盖；「跟随系统」才用系统语言。
+    if (dateFormat === 'locale') {
+      return new Intl.DateTimeFormat(locale || systemLocaleTag(locale), {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      }).format(value);
+    }
+    if (dateFormat === FOLLOW_SYSTEM) {
+      return new Intl.DateTimeFormat(systemLocaleTag(locale), {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
@@ -216,7 +223,18 @@
       ? systemTimeFormat(systemLocaleTag(locale))
       : (TIME_FORMATS.includes(options.timeFormat) ? options.timeFormat : defaultsForLocale(options.localeKey || 'en').timeFormat);
 
-    if (dateFormat === 'locale' || dateFormat === FOLLOW_SYSTEM) {
+    // 「跟随语言」用应用所选语言（如 de-DE），不再被系统语言覆盖；「跟随系统」才用系统语言。
+    if (dateFormat === 'locale') {
+      return new Intl.DateTimeFormat(locale || systemLocaleTag(locale), {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: timeFormat === '12h',
+      }).format(value);
+    }
+    if (dateFormat === FOLLOW_SYSTEM) {
       return new Intl.DateTimeFormat(systemLocaleTag(locale), {
         year: 'numeric',
         month: 'long',
