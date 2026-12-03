@@ -801,6 +801,8 @@ img.seal {
   overflow: hidden;
   border-radius: 999px;
   box-shadow: var(--shadow-soft);
+  /* 左划露出的宽度：默认 64px，JS 会按删除按键实际宽度调大（德语 "Löschen" 更长） */
+  --swipe-reveal: 64px;
 }
 
 .draft-swipe-delete {
@@ -858,7 +860,7 @@ img.seal {
 }
 
 .draft-swipe.is-open .draft-row {
-  transform: translateX(-64px);
+  transform: translateX(calc(-1 * var(--swipe-reveal, 64px)));
 }
 
 .draft-open {
@@ -885,18 +887,6 @@ img.seal {
   border-radius: 20px;
   background: var(--glass-card-strong);
   box-shadow: var(--shadow);
-  animation: draft-expand 0.32s cubic-bezier(0.22, 0.61, 0.36, 1) both;
-}
-
-@keyframes draft-expand {
-  from {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 .draft-preview {

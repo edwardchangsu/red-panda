@@ -2446,12 +2446,26 @@
   let swipeTracking = null;
   let suppressSwipeClick = false;
 
+  // 左划至少露出 64px；删除按键文案更长时（如德语 "Löschen"）按按键实际宽度加大，避免遮挡。
+  const DRAFT_SWIPE_MIN_REVEAL = 64;
+  const DRAFT_SWIPE_EDGE = 5; // 与 .draft-swipe-delete 的 right 一致
+  const DRAFT_SWIPE_GAP = 6; // 按键与行缘之间留一点空隙
+
   function draftSwipeRow(el) {
     return el?.querySelector?.('.draft-row') || null;
   }
 
   function draftSwipeDelete(el) {
     return el?.querySelector?.('.draft-swipe-delete') || null;
+  }
+
+  /** 左划露出宽度 = 删除按键实际宽度 + 右边距 + 空隙，至少 64px；同步写入 CSS 变量供 CSS/JS 共用。 */
+  function draftSwipeReveal(el) {
+    const del = draftSwipeDelete(el);
+    const width = del ? Math.ceil(del.offsetWidth || 0) : 0;
+    const reveal = Math.max(DRAFT_SWIPE_MIN_REVEAL, width + DRAFT_SWIPE_EDGE + DRAFT_SWIPE_GAP);
+    el?.style?.setProperty('--swipe-reveal', `${reveal}px`);
+    return reveal;
   }
 
   function closeDraftSwipe(el = openSwipeEl, animate = true) {
@@ -2479,6 +2493,7 @@
     if (row) row.style.transform = '';
     if (del) del.style.opacity = '';
     el.classList.add('is-open');
+    draftSwipeReveal(el);
     openSwipeEl = el;
   }
 
@@ -2579,11 +2594,89 @@
     layer.style.setProperty('--draft-fade-bottom', `${bottom > 0 ? bottom : 0}px`);
   }
 
+  // FLIP 时长与缓动，与 `.draft-row` / `.draft-swipe-delete` 的过渡风格一致。
+  const DRAFT_FLIP_MS = 240;
+  const DRAFT_FLIP_EASE = 'cubic-bezier(0.22, 0.61, 0.36, 1)';
+
+  /** 记录草稿顶层元素（`.draft-swipe` / `.draft-expanded`）当前位置，用于 FLIP 平滑过渡。 */
+  function snapshotDraftRects(list) {
+    const map = new Map();
+    if (!list) return map;
+    for (const el of list.children) {
+      const key = el?.dataset?.draftId;
+      if (key != null) map.set(String(key), el.getBoundingClientRect());
+    }
+    return map;
+  }
+
+  /** FLIP：重渲染后把元素从旧位置/尺寸平滑过渡到新位置/尺寸，新增项淡入，删除项由布局自然补位。 */
+  function playDraftFlip(list, firstRects) {
+    if (!list) return;
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const el of list.children) {
+      const key = el?.dataset?.draftId;
+      if (key == null) continue;
+      // 清掉可能残留的 FLIP 内联样式，测量真实“末位”。
+      el.style.transition = 'none';
+      el.style.transform = '';
+      el.style.transformOrigin = '';
+      el.style.opacity = '';
+      const last = el.getBoundingClientRect();
+      const first = firstRects.get(String(key));
+      if (reduceMotion) {
+        el.style.transition = '';
+        continue;
+      }
+      if (first) {
+        const dx = first.left - last.left;
+        const dy = first.top - last.top;
+        const sx = last.width ? first.width / last.width : 1;
+        const sy = last.height ? first.height / last.height : 1;
+        const moved =
+          Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5 || Math.abs(sx - 1) > 0.01 || Math.abs(sy - 1) > 0.01;
+        if (moved) {
+          el.style.transformOrigin = 'top left';
+          el.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+          // 强制 reflow，确保“假”起点先生效，再过渡回真实位置。
+          void el.offsetWidth;
+          el.style.transition = `transform ${DRAFT_FLIP_MS}ms ${DRAFT_FLIP_EASE}`;
+          el.style.transform = '';
+          const onEnd = (event) => {
+            if (event.propertyName !== 'transform') return;
+            el.style.transition = '';
+            el.style.transformOrigin = '';
+            el.removeEventListener('transitionend', onEnd);
+          };
+          el.addEventListener('transitionend', onEnd);
+        } else {
+          el.style.transition = '';
+        }
+      } else {
+        // 新出现的项（如刚展开的预览）淡入。
+        el.style.opacity = '0';
+        void el.offsetWidth;
+        el.style.transition = `opacity ${DRAFT_FLIP_MS}ms ease`;
+        el.style.opacity = '';
+        const onEnd = (event) => {
+          if (event.propertyName !== 'opacity') return;
+          el.style.transition = '';
+          el.removeEventListener('transitionend', onEnd);
+        };
+        el.addEventListener('transitionend', onEnd);
+      }
+    }
+  }
+
   function refreshDraftList() {
-    resetDraftSwipe();
     const list = document.getElementById('draft-list');
     if (!list) return;
     const drafts = sortedDrafts();
+    // FIRST：重渲染前记录每条草稿的位置/尺寸。
+    const firstRects = snapshotDraftRects(list);
+    resetDraftSwipe();
     list.innerHTML = drafts.length
       ? drafts.map((draft) => draftRowMarkup(draft, expandedDraftId === draft.id)).join('')
       : `<p class="draft-none">${t('draft.none')}</p>`;
@@ -2591,6 +2684,8 @@
       closeDraftOverlay();
       return;
     }
+    // PLAY：用 FLIP 把“重渲染后的突变”平滑过渡到位。
+    playDraftFlip(list, firstRects);
     requestAnimationFrame(syncDraftFade);
     if (expandedDraftId) {
       const escaped =
@@ -2601,7 +2696,7 @@
       if (expanded && typeof expanded.scrollIntoView === 'function') {
         requestAnimationFrame(() => {
           try {
-            expanded.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            expanded.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
           } catch {
             // ignore
           }
@@ -6821,6 +6916,7 @@
       moved: false,
       locked: '', // 'x' | 'y'
       startedOpen: swipe.classList.contains('is-open'),
+      reveal: draftSwipeReveal(swipe),
     };
   }
 
@@ -6841,28 +6937,29 @@
     const row = draftSwipeRow(swipeTracking.el);
     if (!row) return;
     swipeTracking.el.classList.add('is-swiping');
-    const base = swipeTracking.startedOpen ? -64 : 0;
+    const reveal = swipeTracking.reveal ?? draftSwipeReveal(swipeTracking.el);
+    const base = swipeTracking.startedOpen ? -reveal : 0;
     let offset = base + dx;
     if (offset > 0) offset = 0;
-    if (offset < -72) offset = -72;
+    if (offset < -reveal) offset = -reveal;
     row.style.transform = `translateX(${offset}px)`;
     const del = draftSwipeDelete(swipeTracking.el);
     if (del) {
-      const p = Math.max(0, Math.min(1, -offset / 64));
+      const p = Math.max(0, Math.min(1, -offset / reveal));
       del.style.opacity = String(p);
     }
   }
 
   function onSwipeEnd() {
     if (!swipeTracking) return;
-    const { el, dx, moved, locked, startedOpen } = swipeTracking;
+    const { el, dx, moved, locked, startedOpen, reveal } = swipeTracking;
     const row = draftSwipeRow(el);
     const del = draftSwipeDelete(el);
     el.classList.remove('is-swiping');
     if (row) row.style.transform = '';
     if (del) del.style.opacity = '';
     if (locked === 'x' && moved) {
-      const base = startedOpen ? -72 : 0;
+      const base = startedOpen ? -(reveal ?? DRAFT_SWIPE_MIN_REVEAL) : 0;
       const final = base + dx;
       if (final < -32) openDraftSwipe(el);
       else closeDraftSwipe(el);
