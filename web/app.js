@@ -3064,8 +3064,9 @@
     const dateRange = kind === 'depart-time' ? planState.departDateRange : planState.returnDateRange;
     const firstDay = dateRange && !dateRange.uncertain ? (dateRange.start || '') : '';
     const lastDay = dateRange && !dateRange.uncertain ? (dateRange.end || dateRange.start || '') : '';
+    // 日期区间提示按出发 / 返回分开，明确是「可以最早 / 晚哪天」，避免与具体那天混淆。
     const rangeHint = isDate
-      ? t('plan.timeDateHint')
+      ? t(kind === 'depart-date' ? 'plan.timeDateHintDepart' : 'plan.timeDateHintReturn')
       : t('plan.timeRangeHint', { firstDay: firstDay ? fmtDay(firstDay) : '', lastDay: lastDay ? fmtDay(lastDay) : '' });
 
     const optionRow = (key, label, active) => `
