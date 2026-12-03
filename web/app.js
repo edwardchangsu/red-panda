@@ -2748,7 +2748,7 @@
     let base;
     if (destinations.length) {
       base = destinations.slice(0, 2).join('·');
-      if (destinations.length > 2) base += '等';
+      if (destinations.length > 2) base += t('plan.listMore');
     } else {
       base = String(
         planState.messages.find((message) => message.role === 'user')?.content || planState.text || '',
@@ -2765,7 +2765,7 @@
     }
     if (!base) return t('plan.title');
     const suffix = theme && !base.includes(theme) ? theme : '';
-    const title = `${base}${suffix}之旅`;
+    const title = `${base}${suffix}${t('plan.titleSuffix')}`;
     return title.length > 24 ? `${title.slice(0, 24)}…` : title;
   }
 
