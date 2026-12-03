@@ -3425,16 +3425,16 @@
         let timeRows;
         if (info.kind === 'range') {
           // 去掉无意义的「时间区间 / 时间区间」格；「最早」「最晚」放在下边的行，节约宽度。
-          timeRows = `<tr><th>${esc(t('plan.from'))}</th><td>${esc(info.from)}</td></tr>
-            <tr><th>${esc(t('plan.to'))}</th><td>${esc(info.to)}</td></tr>`;
+          timeRows = `<tr><th class="plan-subordinate">${esc(t('plan.from'))}</th><td>${esc(info.from)}</td></tr>
+            <tr><th class="plan-subordinate">${esc(t('plan.to'))}</th><td>${esc(info.to)}</td></tr>`;
         } else if (info.kind === 'single') {
-          timeRows = `<tr><th>${esc(t('plan.timeSingle'))}</th><td>${esc(info.value)}</td></tr>`;
+          timeRows = `<tr><th class="plan-subordinate">${esc(t('plan.timeSingle'))}</th><td>${esc(info.value)}</td></tr>`;
         } else {
           timeRows = '';
         }
         const addressText = address ? originLabel(address) : '';
         const addressRow = addressText
-          ? `<tr><th>${esc(t('plan.fieldAddress'))}</th><td>${esc(addressText)}</td></tr>`
+          ? `<tr><th class="plan-subordinate">${esc(t('plan.fieldAddress'))}</th><td>${esc(addressText)}</td></tr>`
           : '';
         // 出发 / 返回在用户回答之前没有任何信息，不显示表头。
         if (!timeRows && !addressRow) return '';

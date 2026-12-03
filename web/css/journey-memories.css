@@ -450,29 +450,43 @@
   line-height: 1.5;
 }
 
+/* 表头字段名：与值并列，弱化显示 */
 .plan-vertical-table th {
   width: 88px;
   color: var(--muted);
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 
-/* 出发 / 返回 小节标题占满整行，不和「最早」「最晚」并列 */
+/* 表格值 */
+.plan-vertical-table td {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* 并列的小节标题（出发 / 返回）：占整行、更大更重、用正文色，与上面的目的地并列 */
 .plan-vertical-table th.plan-section-header {
   width: auto;
   color: var(--ink);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 800;
   letter-spacing: 0.02em;
   padding-top: 13px;
+  /* 「出发」/「返回」与下边的时间 / 地址之间去掉横线 */
+  border-bottom: 0;
 }
 
-.plan-vertical-table td {
-  color: var(--ink);
+/* 从属字段（最早 / 最晚 / 时间 / 地址）：缩进、弱化，体现在小节标题之下 */
+.plan-vertical-table th.plan-subordinate {
+  color: var(--ink-soft);
+  font-size: 12px;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  letter-spacing: 0;
+  padding-left: 14px;
 }
 
 .plan-vertical-table tr:last-child th,
