@@ -573,7 +573,13 @@ public class MainActivity extends Activity {
         float topDp = barsTop / density;
         float leftDp = barsLeft / density;
         float rightDp = barsRight / density;
-        float bottomDp = Math.max(barsBottom, imeBottom) / density;
+        // Keyboard (ime) bottom is applied exactly once, natively, by padding the
+        // root container above; it must NOT also be reported to the page as a
+        // safe-area inset. Otherwise the bottom padding inside the nav bar and
+        // the measured --nav-h both grow by the keyboard height, floating the
+        // nav bar and the offline banner to ~double the keyboard height.
+        // Only report the system navigation bar / display-cutout inset here.
+        float bottomDp = barsBottom / density;
         String js = "window.__redPandaInsets && window.__redPandaInsets({top:" + topDp
                 + ",left:" + leftDp + ",right:" + rightDp + ",bottom:" + bottomDp + "})";
         webView.evaluateJavascript(js, null);

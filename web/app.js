@@ -242,6 +242,21 @@
     document.documentElement.style.setProperty('--status-h', `${value}px`);
   };
 
+  // 系统/输入法改变 insets（输入法开合、系统栏出现消失）后，导航栏的底部
+  // 留白可能变化，重新实测导航高度并重新贴位离线提示条与草稿浮层。
+  (function wrapRedPandaInsets() {
+    const previous = window.__redPandaInsets;
+    window.__redPandaInsets = function (insets) {
+      if (typeof previous === 'function') previous(insets);
+      if (typeof requestAnimationFrame !== 'function') return;
+      requestAnimationFrame(() => {
+        if (!navHost?.querySelector('.nav-bar')) return;
+        updateNavHeight();
+        positionDraftLayer();
+      });
+    };
+  })();
+
   function setLocale(locale) {
     const followingSystem = locale === 'system';
     if (!followingSystem && !LOCALE_KEYS.includes(locale)) return;
