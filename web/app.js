@@ -3414,11 +3414,11 @@
       const summarySection = (kind, address, dateRange, timeRange, itemStart, itemEnd) => {
         const isDepart = kind === 'depart';
         const label = isDepart ? t('plan.fieldDeparture') : t('plan.fieldReturnTrip');
-        const info = summaryTimeInfo(dateRange, timeRange, itemStart, itemEnd);
+        const info = summaryTimeInfo(dateRange, timeRange, itemStart, itemEnd, kind);
         let timeRows;
         if (info.kind === 'range') {
-          timeRows = `<tr><th>${esc(t('plan.timeRange'))}</th><td>${esc(t('plan.timeRange'))}</td></tr>
-            <tr><th>${esc(t('plan.from'))}</th><td>${esc(info.from)}</td></tr>
+          // 去掉无意义的「时间区间 / 时间区间」格；「最早」「最晚」放在下边的行，节约宽度。
+          timeRows = `<tr><th>${esc(t('plan.from'))}</th><td>${esc(info.from)}</td></tr>
             <tr><th>${esc(t('plan.to'))}</th><td>${esc(info.to)}</td></tr>`;
         } else if (info.kind === 'single') {
           timeRows = `<tr><th>${esc(t('plan.timeSingle'))}</th><td>${esc(info.value)}</td></tr>`;
@@ -3431,7 +3431,8 @@
           : '';
         // 出发 / 返回在用户回答之前没有任何信息，不显示表头。
         if (!timeRows && !addressRow) return '';
-        return `<tr><th>${esc(label)}</th><td><table class="plan-vertical-table plan-nested-table"><tbody>${timeRows}${addressRow}</tbody></table></td></tr>`;
+        // 「出发」/「返回」不再和「最早」「最晚」并列在一行；「最早」「最晚」放在下边。
+        return `<tr><th colspan="2" class="plan-section-header">${esc(label)}</th></tr>${timeRows}${addressRow}`;
       };
 
       const items = plan.items || [];
@@ -3455,7 +3456,7 @@
       </div>`;
     }
 
-    function summaryTimeInfo(dateRange, timeRange, itemStart, itemEnd) {
+    function summaryTimeInfo(dateRange, timeRange, itemStart, itemEnd, kind) {
       const locale = I18N[getLocale()].dateLocale;
       const prefs = getRegionPrefs();
       const fmtSingle = (day, time) => {
@@ -3478,6 +3479,10 @@
         const endTime = tr?.allDay ? '23:59' : (tr?.end || (itemEnd ? String(itemEnd).slice(11, 16) : '23:59'));
         const from = fmtRangePoint(firstDay, startTime);
         const to = fmtRangePoint(lastDay, endTime);
+        // 出发日期区间只有一天且是全天：不显示「最早」「最晚」，只给出那一天。
+        if (kind === 'depart' && firstDay && lastDay === firstDay && (!tr || tr.allDay)) {
+          return { kind: 'single', value: fmtSingle(firstDay, '') };
+        }
         if (from && to) return { kind: 'range', from, to };
         if (firstDay && lastDay === firstDay && !tr) {
           return { kind: 'single', value: fmtSingle(firstDay, startTime !== '00:00' ? startTime : '') };

@@ -459,6 +459,16 @@
   white-space: nowrap;
 }
 
+/* 出发 / 返回 小节标题占满整行，不和「最早」「最晚」并列 */
+.plan-vertical-table th.plan-section-header {
+  width: auto;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding-top: 13px;
+}
+
 .plan-vertical-table td {
   color: var(--ink);
   font-weight: 600;
