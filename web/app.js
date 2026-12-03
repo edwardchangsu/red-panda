@@ -3524,6 +3524,9 @@
         </section>`;
     };
 
+    // 重新渲染会重建滚动容器：先记下表格 / 分页的滚动位置，渲染后恢复，避免点击控件把表格带回顶端。
+    const prevTripScroll = document.querySelector('.plan-trip-scroll')?.scrollTop || 0;
+    const prevPagesLeft = document.getElementById('plan-pages')?.scrollLeft || 0;
     app.innerHTML = `
       <div class="screen plan-screen${background ? ' has-bg' : ''}${plan.splitView ? ' is-split' : ''}"${background ? ` style="--plan-bg: url('${background}')"` : ''}>
         <div class="plan-toolbar">
@@ -3566,6 +3569,14 @@
       </div>`;
 
     syncAddressPanelHeight();
+
+    // 恢复聊天 / 表格滚动（分页左右位置在 paintPlanTab 里恢复）；两部分互不影响。
+    requestAnimationFrame(() => {
+      const trip = document.querySelector('.plan-trip-scroll');
+      if (trip) trip.scrollTop = prevTripScroll;
+      const pagesEl = document.getElementById('plan-pages');
+      if (pagesEl) pagesEl.scrollLeft = prevPagesLeft;
+    });
 
     const chatForm = document.getElementById('chat-form');
     const chatInput = document.getElementById('chat-input');
@@ -3669,6 +3680,14 @@
     if (!hasChange) return null;
     const hasDepart = /出发|起点|departure|depart|from|abreise|start/.test(lower);
     const hasReturn = /返回|回程|返程|return|back|rückkehr|rueckkehr/.test(lower);
+    // 「返回时间」是改返回时间（日期+时间控件），不要和「返回地址」混为一谈。
+    const hasReturnTime = /返回时间|返回时刻|回程时间|返程时间|rückkehrzeit|rückkehr\s*zeit|return\s*time/.test(lower);
+    const hasReturnAddress = /返回地址|返回地点|回程地点|返程地点|rückkehradresse|rückkehrort|return\s*(address|location)/.test(lower);
+    const hasDepartTime = /出发时间|出发时刻|abreisezeit|abreise\s*zeit|departure\s*time/.test(lower);
+    if (hasDepartTime && !hasReturn) return 'depart-time';
+    if (hasReturnTime && !hasDepart) return 'return-time';
+    // 返回地址修改仍走地址流程
+    if (hasReturnAddress && !hasDepart && !hasReturnTime) return 'return';
     if (hasDepart && !hasReturn) return 'depart';
     if (hasReturn && !hasDepart) return 'return';
     if (hasDepart && hasReturn) return planState.addressPrompt || 'depart';
@@ -3715,6 +3734,15 @@
     }
 
     const addressIntent = noPlan ? null : detectAddressChangeIntent(text);
+    // 改出发时间 / 改返回时间：直接调起对应的日期+时间专用控件，而不是出发地/返回地址面板。
+    if (addressIntent === 'return-time' || addressIntent === 'depart-time') {
+      if (input) { input.value = ''; input.style.height = 'auto'; }
+      planState.busy = false;
+      storeDraft();
+      askTime(addressIntent === 'return-time' ? 'return-time' : 'depart-time');
+      scrollChatToBottom();
+      return;
+    }
     if (addressIntent) {
       const current = addressIntent === 'depart' ? planState.departAddress : planState.returnAddress;
       planState.addressPrompt = addressIntent;
