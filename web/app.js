@@ -2874,6 +2874,13 @@
         { key: 'plan-no', label: t('plan.planAskNo') },
       ];
     }
+    // 修改地址前先问「是否要改」，这也是一个控件；选「要改」才展开地址选择。
+    if (kind === 'return-confirm' || kind === 'depart-confirm') {
+      return [
+        { key: 'modify-yes', label: t('plan.modifyYes') },
+        { key: 'modify-no', label: t('plan.modifyNo') },
+      ];
+    }
     const origins = planOrigins();
     const recent = latestPlanOrigin(origins);
     const options = [];
@@ -2900,7 +2907,7 @@
       if (active && option.key === 'new' && choice.address) {
         detail += `<label class="chat-addr-check" data-action="plan-addr-check"><input type="checkbox" ${choice.addToFrequent ? 'checked' : ''} /> ${esc(t('plan.addrAddToFrequent'))}</label>`;
       }
-      return `<div class="chat-addr-option${active ? ' active' : ''}" role="button" tabindex="0" data-action="plan-addr-option" data-option="${option.key}">
+      return `<div class="chat-addr-option${active ? ' active' : ''}" role="button" tabindex="0" data-action="plan-addr-option" data-option="${option.key}" data-kind="${kind}">
         <span class="chat-addr-radio" aria-hidden="true"></span>
         <span class="chat-addr-label">${esc(option.label)}</span>
         ${detail}
@@ -2945,6 +2952,30 @@
       return;
     }
 
+    // 「是否要改地址」控件：选「要改」才展开地址选择；选「不改」则保留原地址。
+    if (kind === 'return-confirm' || kind === 'depart-confirm') {
+      const yes = choice.type === 'modify-yes';
+      planState.addressChoice = null;
+      planState.addressPrompt = null;
+      if (yes) {
+        planState.addressPrompt = kind === 'return-confirm' ? 'return' : 'depart';
+        renderNewJourney();
+        return;
+      }
+      if (kind === 'return-confirm') {
+        // 不改返回地址：保留原返回地址，进入日期/时间。
+        planState.addressStage = 'done';
+        planState.busy = false;
+        storeDraft();
+        startTimeFlow();
+        return;
+      }
+      planState.busy = false;
+      storeDraft();
+      renderNewJourney();
+      return;
+    }
+
     const same = choice.type === 'same';
     const address = same ? planState.departAddress : choice.address;
     if (kind === 'depart') planState.departAddress = address || null;
@@ -2972,6 +3003,16 @@
       planState.busy = false;
       storeDraft();
       startTimeFlow();
+      return;
+    }
+    if (kind === 'depart') {
+      // 修改出发地址后：先用控件问「是否要改返回地址」，确认要改再展开地址选择。
+      planState.busy = false;
+      planState.addressPrompt = 'return-confirm';
+      planState.addressChoice = null;
+      planState.messages.push({ role: 'assistant', content: t('plan.askReturnModify') });
+      storeDraft();
+      renderNewJourney();
       return;
     }
     planState.busy = true;
