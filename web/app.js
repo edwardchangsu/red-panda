@@ -3106,20 +3106,27 @@
         </div>`;
     }
 
-    const rows = isDate
-      ? [
-          optionRow('range', t('plan.timeOptRangeDate'), mode === 'range'),
-          optionRow('uncertain', t('plan.timeOptUncertain'), mode === 'uncertain'),
-        ].join('')
-      : [
-          optionRow('range', t('plan.timeOptRangeTime'), mode === 'range'),
-          optionRow('all-day', t('plan.timeOptAllDay'), mode === 'all-day'),
-          optionRow('uncertain', t('plan.timeOptUncertain'), mode === 'uncertain'),
-        ].join('');
+    let rows;
+    if (isDate) {
+      // 「最早出发 / 最晚出发」日期输入放在「指定日期」大框里边。
+      const rangeRow = `
+        <div class="chat-addr-option chat-time-range-option${mode === 'range' ? ' active' : ''}" role="button" tabindex="0" data-action="plan-time-mode" data-option="range">
+          <span class="chat-addr-radio" aria-hidden="true"></span>
+          <span class="chat-addr-label">${esc(t('plan.timeOptRangeDate'))}</span>
+          ${fields}
+        </div>`;
+      rows = rangeRow + optionRow('uncertain', t('plan.timeOptUncertain'), mode === 'uncertain');
+    } else {
+      rows = [
+        optionRow('range', t('plan.timeOptRangeTime'), mode === 'range'),
+        optionRow('all-day', t('plan.timeOptAllDay'), mode === 'all-day'),
+        optionRow('uncertain', t('plan.timeOptUncertain'), mode === 'uncertain'),
+      ].join('');
+    }
 
     return `<div class="chat-address-options chat-time-options" data-time-kind="${kind}">
       <p class="chat-time-hint">${esc(rangeHint)}</p>
-      ${fields}
+      ${isDate ? '' : fields}
       <div class="chat-addr-list">${rows}</div>
       <button type="button" class="btn primary chat-addr-submit" data-action="plan-time-submit">${esc(t('plan.addrSubmit'))}</button>
     </div>`;
@@ -6497,6 +6504,8 @@
         break;
       case 'plan-time-mode': {
         if (planState.busy || !planState.timePrompt) break;
+        // 点击「最早出发 / 最晚出发」输入框时只编辑日期，不切换选项、不重渲染。
+        if (event.target.closest('.chat-time-fields') || event.target.tagName === 'INPUT') break;
         syncTimeChoiceFromDom();
         if (!planState.timeChoice) planState.timeChoice = { mode: 'range' };
         planState.timeChoice.mode = target.dataset.option || 'range';

@@ -1185,6 +1185,13 @@
   gap: 8px 10px;
 }
 
+/* 日期输入放在「指定日期」大框里边 */
+.chat-time-range-option .chat-time-fields {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  width: 100%;
+}
+
 .chat-time-fields[hidden] {
   display: none;
 }
