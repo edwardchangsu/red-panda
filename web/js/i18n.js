@@ -32,6 +32,7 @@
         drafts: '草稿',
         discover: '发现',
         discoverSoon: '更多目的地正在路上，敬请期待',
+        discoverMark: '远',
         me: '我',
       },
 
@@ -78,6 +79,7 @@
         uploadFailed: '有文件没能上传成功',
         needContent: '写点什么，或者选一张照片',
         noJourney: '还没有行程',
+        emptyMark: '忆',
       },
 
       draft: {
@@ -385,6 +387,7 @@
         count: '共 {n} 段旅程',
         emptyTitle: '还没有旅程。',
         emptySub: '从一段小小的出发开始吧。',
+        emptyMark: '山',
         noDesc: '还没有写下描述',
         loadFailed: '加载失败',
       },
@@ -677,6 +680,7 @@
         drafts: 'Drafts',
         discover: 'Discover',
         discoverSoon: 'More destinations are on the way — stay tuned',
+        discoverMark: 'Far',
         me: 'Me',
       },
 
@@ -723,6 +727,7 @@
         uploadFailed: 'Some files could not be uploaded',
         needContent: 'Write something, or pick a photo',
         noJourney: 'No journey yet',
+        emptyMark: 'Memory',
       },
 
       draft: {
@@ -1033,6 +1038,7 @@
         loading: 'Loading…',
         count: '{n} journeys',
         emptyTitle: 'No journeys yet.',
+        emptyMark: 'Mountain',
         emptySub: 'Start with one small step.',
         noDesc: 'No description yet',
         loadFailed: "Couldn't load",
@@ -1326,6 +1332,7 @@
         drafts: 'Entwürfe',
         discover: 'Entdecken',
         discoverSoon: 'Weitere Ziele sind unterwegs — bald verfügbar',
+        discoverMark: 'Weit',
         me: 'Ich',
       },
 
@@ -1372,6 +1379,7 @@
         uploadFailed: 'Einige Dateien konnten nicht hochgeladen werden',
         needContent: 'Schreib etwas oder wähle ein Foto',
         noJourney: 'Noch keine Reise',
+        emptyMark: 'Erinnerung',
       },
 
       draft: {
@@ -1685,6 +1693,7 @@
         loading: 'Lade…',
         count: '{n} Reisen',
         emptyTitle: 'Noch keine Reisen.',
+        emptyMark: 'Berg',
         emptySub: 'Fang mit einem kleinen Schritt an.',
         noDesc: 'Noch keine Beschreibung',
         loadFailed: 'Laden fehlgeschlagen',

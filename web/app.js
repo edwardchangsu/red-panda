@@ -2727,29 +2727,21 @@
     return list.length ? list : I18N.zh.plan.placeholders;
   }
 
-  const PLAN_TITLE_THEMES = [
-    '雪景', '雪山', '樱花', '花海', '海边', '海滩', '美食', '古镇', '古城', '博物馆',
-    '美术馆', '艺术', '徒步', '登山', '滑雪', '日落', '夜景', '温泉', '城堡', '森林',
-    '湖泊', '草原', '星空', '极光', '骑行', '露营', '购物', '咖啡', '酒庄', '雪',
-  ];
-
-  /** 从聊天内容和已提取的目的地里提炼一个短标题。 */
+  // 主题/主题词的判断交给 AI：`/api/ai/journey-plan` 以三语提取 `destination`，
+  // 不再用硬编码中文 `PLAN_TITLE_THEMES` 关键词匹配；标题从目的地 + `titleSuffix` 生成。
+  /** 从已提取的目的地里提炼一个短标题；目的地无可用时用首条消息兜底。 */
   function autoPlanTitle() {
     const items = Array.isArray(planState.items) ? planState.items : [];
     const destinations = items
       .map((item) => String(item?.destination ?? '').trim())
       .filter(Boolean);
-    const userText = planState.messages
-      .filter((message) => message.role === 'user')
-      .map((message) => String(message.content || ''))
-      .join(' ') || String(planState.text || '');
-    const theme = PLAN_TITLE_THEMES.find((word) => userText.includes(word)) || '';
 
     let base;
     if (destinations.length) {
       base = destinations.slice(0, 2).join('·');
       if (destinations.length > 2) base += t('plan.listMore');
     } else {
+      // 无 AI 提取目的地时的代码兜底；中文口语剥离只作用于这一分支。
       base = String(
         planState.messages.find((message) => message.role === 'user')?.content || planState.text || '',
       ).trim();
@@ -2758,14 +2750,10 @@
         .replace(/^(?:去|到|前往|看看?|逛逛?|游)/, '')
         .replace(/[，。！？!?].*$/, '')
         .trim();
-      if (theme && base.endsWith(theme)) {
-        base = base.slice(0, -theme.length).replace(/的$/, '').trim();
-      }
       if (base.length > 14) base = `${base.slice(0, 14)}…`;
     }
     if (!base) return t('plan.title');
-    const suffix = theme && !base.includes(theme) ? theme : '';
-    const title = `${base}${suffix}${t('plan.titleSuffix')}`;
+    const title = `${base}${t('plan.titleSuffix')}`;
     return title.length > 24 ? `${title.slice(0, 24)}…` : title;
   }
 
@@ -2773,19 +2761,11 @@
     return String(planState.title || '').trim() || autoPlanTitle();
   }
 
-  // 模型偶尔会凭今天的日期编出时间；只有用户真说了日期、星期、相对时间或时刻才保留。
-  const PLAN_TIME_CUE = /(?:今天|明天|后天|大后天|昨天|前天|下周|上周|下个?月|这个?月|本月|月初|月底|周[一二三四五六日天]|星期[一二三四五六日天]|上午|下午|中午|晚上|凌晨|早上|\d{1,4}\s*[年/.-]\s*\d{1,2}|\d{1,2}\s*[月/]\s*\d{1,2}|\d{1,2}\s*月|\d{1,2}\s*[号日点]|\d{1,2}:\d{2}|(?:\d+|[一二三四五六七八九十两])\s*(?:天|晚|周|个月|小时)|tomorrow|next\s+(?:week|month)|on\s+(?:mon|tue|wed|thu|fri|sat|sun))/i;
-
-  function sanitizePlanItems(items, prompt) {
-    const list = Array.isArray(items) ? items : [];
-    // 地图坐标的小数点不是日期分隔符，避免把「42.243466」误判成时间线索。
-    const cueText = String(prompt || '').replace(/\d{1,3}\.\d{4,}/g, '');
-    if (PLAN_TIME_CUE.test(cueText)) return list;
-    return list.map((item) => ({
-      ...item,
-      departTime: '',
-      returnTime: '',
-    }));
+  // 时间线索的识别交给 AI：`/api/ai/journey-plan` 以三语提取 `departTime` / `returnTime`，
+  // 明确指示「只在用户确实提到日期 / 星期 / 相对时间 / 时刻时才填、否则留空、不要推测或编造」，
+  // 并由 `normalizePlanTime` 规范化。这里不再用硬编码中英文关键词表 `PLAN_TIME_CUE` 二次过滤。
+  function sanitizePlanItems(items, _prompt) {
+    return Array.isArray(items) ? items : [];
   }
 
   // ---- address prompts: frequent addresses / map pick / submit ----------
@@ -4005,7 +3985,7 @@
         <main class="page has-nav">
           <h1 class="page-title">${t('nav.discover')}</h1>
           <div class="empty">
-            <span class="empty-mark">远</span>
+            <span class="empty-mark">${t('nav.discoverMark')}</span>
             <p>${t('nav.discoverSoon')}</p>
           </div>
         </main>
@@ -4039,7 +4019,7 @@
         if (journeys.length === 0) {
           list.innerHTML = `
             <div class="empty">
-              <span class="empty-mark">山</span>
+              <span class="empty-mark">${t('journeys.emptyMark')}</span>
               <p>${t('journeys.emptyTitle')}</p>
               <p class="muted">${t('journeys.emptySub')}</p>
             </div>`;
@@ -4141,7 +4121,7 @@
         if (!journeys.length) {
           list.innerHTML = `
             <div class="empty">
-              <span class="empty-mark">忆</span>
+              <span class="empty-mark">${t('memories.emptyMark')}</span>
               <p>${t('memories.noJourney')}</p>
               <p class="muted">${t('memories.emptySub')}</p>
             </div>`;
@@ -4287,7 +4267,7 @@
               memories.length
                 ? memories.map(memoryItemMarkup).join('')
                 : `<div class="empty">
-                    <span class="empty-mark">忆</span>
+                    <span class="empty-mark">${t('memories.emptyMark')}</span>
                     <p>${t('memories.emptyTitle')}</p>
                     <p class="muted">${t('memories.emptySub')}</p>
                   </div>`

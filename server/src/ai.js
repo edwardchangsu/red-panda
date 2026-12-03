@@ -162,14 +162,17 @@ export async function chat(config, messages, options = {}) {
  * Offline stand-in for the journey plan: derive a single stop from the prompt.
  * Returns { items: [{ destination, departTime, returnTime }] }.
  */
-export function mockPlan(input) {
+export function mockPlan(input, locale = 'zh') {
+  const lang = locale === 'en' || locale === 'de' ? locale : 'zh';
+  // 三语兜底，不再硬编码中文「未定之地」。
+  const unknownPlace = MOCK_STRINGS[lang].unknownPlace || MOCK_STRINGS.zh.unknownPlace;
   const text = String(input ?? '').trim();
-  const first = text.split(/[,，。！!?、\s]+/).map((part) => part.trim()).find(Boolean) || '未定之地';
+  const first = text.split(/[,，。！!?、\s]+/).map((part) => part.trim()).find(Boolean) || unknownPlace;
   const destination = first.replace(/^(?:我)?(?:想要|想去|要去|打算去|计划去|准备去)/, '').trim() || first;
   return {
     items: [
       {
-        destination: destination.slice(0, 80) || '未定之地',
+        destination: destination.slice(0, 80) || unknownPlace,
         departTime: '',
         returnTime: '',
       },

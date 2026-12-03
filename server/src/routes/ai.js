@@ -391,7 +391,7 @@ export function registerAiRoutes({ route, config, state, aiLimiter }) {
       const locale = localeForUser(body, req);
       if (config.ai.mock) {
         state.metrics.aiCalls += 1;
-        const plan = mockPlan(prompt);
+        const plan = mockPlan(prompt, locale);
         return { status: 200, body: { items: plan.items, model: 'mock', mock: true } };
       }
       const result = await chat(config, buildJourneyPlanMessages(prompt, locale), {
