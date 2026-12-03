@@ -1146,6 +1146,14 @@
   overflow-wrap: anywhere;
 }
 
+/* 选项框里边的附加提示（如「全天」说明） */
+.chat-time-sub-hint {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .chat-addr-check {
   grid-column: 2;
   display: inline-flex;

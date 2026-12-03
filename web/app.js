@@ -3067,7 +3067,10 @@
     // 日期区间提示按出发 / 返回分开，明确是「可以最早 / 晚哪天」，避免与具体那天混淆。
     const rangeHint = isDate
       ? t(kind === 'depart-date' ? 'plan.timeDateHintDepart' : 'plan.timeDateHintReturn')
-      : t('plan.timeRangeHint', { firstDay: firstDay ? fmtDay(firstDay) : '', lastDay: lastDay ? fmtDay(lastDay) : '' });
+      : '';
+    // 「最早 / 最晚」对应的那一天，写进选时间前面的提示里。
+    const firstDayLabel = firstDay ? fmtDay(firstDay) : '';
+    const lastDayLabel = lastDay ? fmtDay(lastDay) : '';
 
     const optionRow = (key, label, active) => `
       <div class="chat-addr-option${active ? ' active' : ''}" role="button" tabindex="0" data-action="plan-time-mode" data-option="${key}">
@@ -3097,10 +3100,10 @@
       const endVal = esc(endRaw);
       fields = `
         <div class="chat-time-fields"${mode === 'range' ? '' : ' hidden'}>
-          <label class="chat-time-label">${esc(t('plan.timeStartTime'))}
+          <label class="chat-time-label">${esc(t('plan.timeStartTime', { firstDay: firstDayLabel }))}
             <input type="time" class="chat-time-input" data-time-field="start-time" value="${startVal}" />
           </label>
-          <label class="chat-time-label">${esc(t('plan.timeEndTime'))}
+          <label class="chat-time-label">${esc(t('plan.timeEndTime', { lastDay: lastDayLabel }))}
             <input type="time" class="chat-time-input" data-time-field="end-time" value="${endVal}" />
           </label>
         </div>`;
@@ -3117,16 +3120,24 @@
         </div>`;
       rows = rangeRow + optionRow('uncertain', t('plan.timeOptUncertain'), mode === 'uncertain');
     } else {
-      rows = [
-        optionRow('range', t('plan.timeOptRangeTime'), mode === 'range'),
-        optionRow('all-day', t('plan.timeOptAllDay'), mode === 'all-day'),
-        optionRow('uncertain', t('plan.timeOptUncertain'), mode === 'uncertain'),
-      ].join('');
+      // 「最早 / 最晚」时间输入放在「指定时间」大框里边；「全天」选项在框里提示。
+      const rangeRow = `
+        <div class="chat-addr-option chat-time-range-option${mode === 'range' ? ' active' : ''}" role="button" tabindex="0" data-action="plan-time-mode" data-option="range">
+          <span class="chat-addr-radio" aria-hidden="true"></span>
+          <span class="chat-addr-label">${esc(t('plan.timeOptRangeTime'))}</span>
+          ${fields}
+        </div>`;
+      const allDayRow = `
+        <div class="chat-addr-option${mode === 'all-day' ? ' active' : ''}" role="button" tabindex="0" data-action="plan-time-mode" data-option="all-day">
+          <span class="chat-addr-radio" aria-hidden="true"></span>
+          <span class="chat-addr-label">${esc(t('plan.timeOptAllDay'))}</span>
+          <span class="chat-time-sub-hint">${esc(t('plan.timeAllDayHint'))}</span>
+        </div>`;
+      rows = rangeRow + allDayRow + optionRow('uncertain', t('plan.timeOptUncertain'), mode === 'uncertain');
     }
 
     return `<div class="chat-address-options chat-time-options" data-time-kind="${kind}">
-      <p class="chat-time-hint">${esc(rangeHint)}</p>
-      ${isDate ? '' : fields}
+      ${isDate ? `<p class="chat-time-hint">${esc(rangeHint)}</p>` : ''}
       <div class="chat-addr-list">${rows}</div>
       <button type="button" class="btn primary chat-addr-submit" data-action="plan-time-submit">${esc(t('plan.addrSubmit'))}</button>
     </div>`;
