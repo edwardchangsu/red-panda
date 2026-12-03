@@ -10,23 +10,32 @@ export class AIError extends Error {
 const MOCK_STRINGS = {
   zh: {
     askPlan: '很值得一去，这里有独特的风景和当地氛围，慢慢走能感受到它的故事。需要我帮你规划这趟旅程吗？',
+    introOnly: '很值得一去，这里有独特的风景和当地氛围，慢慢走能感受到它的故事。',
     unknownPlace: '这个地方',
     declined: '好的，有需要随时告诉我，我可以帮你规划路线、时间和行程安排。',
     planning: '好的，我们来规划这趟旅程。请告诉我你的出发地址。',
   },
   en: {
     askPlan: 'is worth visiting — it has its own scenery and atmosphere, and slow walking reveals its story. Would you like me to plan this trip?',
+    introOnly: 'is worth visiting — it has its own scenery and atmosphere, and slow walking reveals its story.',
     unknownPlace: 'this place',
     declined: 'Sure — just tell me when you need help planning routes, timing, or itineraries.',
     planning: "Sure, let's plan this trip. Tell me your departure address.",
   },
   de: {
     askPlan: 'lohnt sich – hier gibt es eigene Landschaft und Atmosphäre, und in Ruhe erkennt man die Geschichte. Soll ich diese Reise planen?',
+    introOnly: 'lohnt sich – hier gibt es eigene Landschaft und Atmosphäre, und in Ruhe erkennt man die Geschichte.',
     unknownPlace: 'dieser Ort',
     declined: 'Kein Problem – sag mir einfach Bescheid, wenn ich Route, Zeiten oder Reiseplan helfen soll.',
     planning: 'Gut, wir planen diese Reise. Nenne mir deine Abreiseadresse.',
   },
 };
+
+// 用户明确拒绝规划的说法（zh / en / de）。否定优先，避免把「不需要帮我规划旅程」
+// 误判为要规划（「帮我规划旅程」是它的子串）。
+const NO_PLAN_RE = /(不需要|不用|不想|不想要|不要|不必|无需|无须|不打算|不安排|不帮|不帮我|不帮忙|不规划|先不|暂不|暂时不|别)\s*.{0,8}\s*(规划|帮.{0,3}规划|安排|计划|行程|plan|planning|planen)|(规划|安排|计划).{0,4}(不用|不需要|不想|不要|先不)|不规划|不安排|暂时不用.{0,8}先看看|暂时不用|not now.{0,12}just looking|jetzt nicht.{0,12}schaue.{0,8}mal|no\s+(need|thanks|planning)|no\s+need.{0,20}plan|don'?t\s+.{0,20}(plan|planning)|do\s+not\s+.{0,20}(plan|planning)|no\s+planning|not\s+planning|just\s+(looking|browsing)|nicht.{0,10}planen|nichts\s+planen|kein.{0,10}(planen|planung)|keine\s+planung|nur\s+(schauen|anschauen|mal\s+schauen)/i;
+const PLAN_REQUEST_RE = /帮我规划旅程|help me plan this trip|hilf mir, die reise zu planen/i;
+const DECLINE_ANSWER_RE = /暂时不用，先看看|not now, just looking|jetzt nicht, ich schaue erst mal/i;
 
 function mockReply(messages, locale = 'zh') {
   const lang = locale === 'en' || locale === 'de' ? locale : 'zh';
@@ -37,17 +46,33 @@ function mockReply(messages, locale = 'zh') {
     .map((message) => String(message.content ?? ''));
   const askedDepart = userTexts.some((text) => /出发地址|Departure address|Abreiseadresse/.test(text));
   const askedReturn = userTexts.some((text) => /返回地址|Return address|Rückkehradresse/.test(text));
-  const askedPlan = userTexts.some((text) => /帮我规划旅程|Help me plan this trip|Hilf mir, die Reise zu planen|暂时不用，先看看|Not now, just looking|Jetzt nicht, ich schaue erst mal/.test(text));
-  const declinedPlan = /暂时不用，先看看|Not now, just looking|Jetzt nicht, ich schaue erst mal/.test(last);
+  // 明确拒绝规划的话不算「要规划」，且绝不能因子串误判（「帮我规划旅程」是「不需要帮我规划旅程」的子串）而进入出发地流程。
+  const wantsPlan = userTexts.some((text) => PLAN_REQUEST_RE.test(text) && !NO_PLAN_RE.test(text));
+  const declineAnswer = userTexts.some((text) => DECLINE_ANSWER_RE.test(text));
+  const askedPlan = wantsPlan || declineAnswer;
+  const declinedPlan = NO_PLAN_RE.test(last);
+  // 用户明确说不需要规划，且没有之后明确改口要规划：不再重复问是否规划，也不再要求出发地/返回地。
+  const userDeclined = !wantsPlan && (declinedPlan || declineAnswer || userTexts.some((text) => NO_PLAN_RE.test(text)));
 
   if (!askedPlan) {
-    const place = last.replace(/[。！？!?]/g, '').trim().slice(0, 20) || strings.unknownPlace;
+    // 去掉「不需要规划」之类的从句，尽量保留目的地本身做简介。
+    const placeSource = userDeclined
+      ? (userTexts.filter((text) => !NO_PLAN_RE.test(text)).at(-1) || last)
+      : last;
+    const segments = placeSource
+      .replace(/[。！？!?]/g, '')
+      .split(/[，,;；\n]/)
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .filter((part) => !NO_PLAN_RE.test(part));
+    const place = (segments[0] || placeSource.replace(/[。！？!?]/g, '').trim()).slice(0, 20) || strings.unknownPlace;
     const sep = lang === 'en' ? ' ' : lang === 'de' ? ' ' : '';
     const head = lang === 'zh' ? `${place}` : `${place}${sep}`;
-    const tail = lang === 'zh' ? strings.askPlan : strings.askPlan;
-    return `${head}${tail} [[ASK_PLAN]]`;
+    // 目的地介绍仍然可以输出；用户已明确拒绝规划时不再问「是否规划」，也不附加 [[ASK_PLAN]]。
+    if (userDeclined) return `${head}${strings.introOnly}`;
+    return `${head}${strings.askPlan} [[ASK_PLAN]]`;
   }
-  if (declinedPlan) {
+  if (declinedPlan || (userDeclined && !wantsPlan)) {
     return strings.declined;
   }
 

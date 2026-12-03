@@ -3688,6 +3688,22 @@
     return null;
   }
 
+  // 明确拒绝规划的关键词（zh / en / de）。先检查否定，避免把「不需要帮我规划旅程」当成要规划。
+  const NO_PLAN_RE = /(不需要|不用|不想|不想要|不要|不必|无需|无须|不打算|不安排|不帮|不帮我|不帮忙|不规划|先不|暂不|暂时不|别)\s*.{0,8}\s*(规划|帮.{0,3}规划|安排|计划|行程|plan|planning|planen)|(规划|安排|计划).{0,4}(不用|不需要|不想|不要|先不)|不规划|不安排|暂时不用.{0,8}先看看|暂时不用|not now.{0,12}just looking|jetzt nicht.{0,12}schaue.{0,8}mal|no\s+(need|thanks|planning)|no\s+need.{0,20}plan|don'?t\s+.{0,20}(plan|planning)|do\s+not\s+.{0,20}(plan|planning)|no\s+planning|not\s+planning|just\s+(looking|browsing)|nicht.{0,10}planen|nichts\s+planen|kein.{0,10}(planen|planung)|keine\s+planung|nur\s+(schauen|anschauen|mal\s+schauen)/i;
+
+  /** 用户是否明确表示不需要帮忙规划旅程（此时不应询问出发地/返回地等规划信息）。 */
+  function declinesPlanning(text) {
+    return NO_PLAN_RE.test(String(text ?? ''));
+  }
+
+  /** 用户是否明确要求/同意规划旅程；明确拒绝的说法优先判定为不需要。 */
+  function wantsPlanning(text) {
+    const s = String(text ?? '');
+    if (!s.trim()) return false;
+    if (declinesPlanning(s)) return false;
+    return /规划|帮我安排|安排.{0,4}行程|安排旅程|\bplan\b|planning|planen|planung|reise\s+planen/i.test(s);
+  }
+
   function sendChatMessage() {
     if (planState.busy || planState.addressPrompt || planState.timePrompt) return;
     const input = document.getElementById('chat-input');
@@ -3703,7 +3719,15 @@
     planState.messages.push({ role: 'user', content: text });
     planState.text = text;
 
-    const addressIntent = detectAddressChangeIntent(text);
+    // 用户明确表示不需要帮忙规划（如「不需要帮我规划旅程」）：不再进入出发地/返回地等地址流程，
+    // 也不再重复询问是否规划；目的地介绍仍然保留。用户之后明确要求规划时再放行。
+    const noPlan = declinesPlanning(text);
+    if (noPlan) {
+      planState.addressStage = 'plan-declined';
+      planState.addressChoice = null;
+    }
+
+    const addressIntent = noPlan ? null : detectAddressChangeIntent(text);
     if (addressIntent) {
       const current = addressIntent === 'depart' ? planState.departAddress : planState.returnAddress;
       planState.addressPrompt = addressIntent;
@@ -3807,7 +3831,8 @@
       // 用户已明确拒绝规划时，不再重复弹出规划确认或进入地址流程；但用户后来明确要求规划则放行。
       if (planState.addressStage === 'plan-declined' && (nextPrompt === 'plan' || nextPrompt === 'depart' || nextPrompt === 'return')) {
         const lastUser = [...planState.messages].reverse().find((m) => m.role === 'user' && !m.addressReply)?.content || '';
-        const wantsPlan = /规划|帮我规划|plan|安排.*行程|reise planen|planen/i.test(lastUser);
+        // 用户明确拒绝规划的说法不算要求规划，避免「不需要帮我规划旅程」被误判为要规划。
+        const wantsPlan = wantsPlanning(lastUser);
         if (!wantsPlan) nextPrompt = null;
         else planState.addressStage = 'idle';
       }
