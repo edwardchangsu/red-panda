@@ -443,11 +443,26 @@
 .plan-vertical-table th,
 .plan-vertical-table td {
   padding: 11px 2px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 0;
   text-align: left;
   vertical-align: top;
   font-size: 14px;
   line-height: 1.5;
+}
+
+/* 分隔线不再全部一样长，按表格层次重新设计 */
+/* 顶层行（目的地 / 小节标题）：整行通长细线 */
+.plan-vertical-table tr > td {
+  border-bottom: 1px solid var(--line);
+}
+/* 从属行（最早 / 最晚 / 时间 / 地址）：分隔线从缩进的字段名之下起、不再通长 */
+.plan-vertical-table th.plan-subordinate {
+  border-bottom: 1px dashed var(--line-soft, var(--line));
+}
+.plan-vertical-table th.plan-subordinate + td {
+  border-bottom: 1px solid var(--line-soft, var(--line));
+  border-bottom-left-radius: 6px;
+  padding-left: 10px;
 }
 
 /* 表头字段名：与值并列，弱化显示 */
