@@ -2884,7 +2884,8 @@
     const origins = planOrigins();
     const recent = latestPlanOrigin(origins);
     const options = [];
-    if (kind === 'return') options.push({ key: 'same', label: t('plan.addrOptSame') });
+    // 「与之前相同，不修改」：用户答过该问题时，提供保留原答案的选项
+    if (kind === 'return' || kind === 'depart') options.push({ key: 'same', label: t('plan.addrOptSame') });
     if (recent) {
       options.push({ key: 'frequent', label: t('plan.addrOptFrequent'), detail: originLabel(recent), address: recent });
     }
@@ -2958,7 +2959,18 @@
       planState.addressChoice = null;
       planState.addressPrompt = null;
       if (yes) {
-        planState.addressPrompt = kind === 'return-confirm' ? 'return' : 'depart';
+        // 再次提问时把控件预置为之前的回答，并提供「与之前相同，不修改」。
+        if (kind === 'return-confirm') {
+          planState.addressPrompt = 'return';
+          planState.addressChoice = planState.returnAddress
+            ? { type: 'same', address: { ...planState.returnAddress }, addToFrequent: false }
+            : null;
+        } else {
+          planState.addressPrompt = 'depart';
+          planState.addressChoice = planState.departAddress
+            ? { type: 'frequent', address: { ...planState.departAddress }, addToFrequent: false }
+            : null;
+        }
         renderNewJourney();
         return;
       }
@@ -2977,7 +2989,10 @@
     }
 
     const same = choice.type === 'same';
-    const address = same ? planState.departAddress : choice.address;
+    // 「与之前相同，不修改」：保留该题之前的回答，不改动
+    const address = same
+      ? (kind === 'return' ? planState.returnAddress : planState.departAddress)
+      : choice.address;
     if (kind === 'depart') planState.departAddress = address || null;
     else planState.returnAddress = address || null;
 
@@ -3051,7 +3066,7 @@
   function askTime(kind) {
     planState.timePrompt = kind;
     planState.timeStage = `await-${kind}`;
-    planState.timeChoice = { mode: 'range' };
+    planState.timeChoice = {}; // 不强制 mode，timeChoiceMarkup 用之前回答预置
     planState.messages.push({ role: 'assistant', content: t(timeAskKey(kind)) });
     storeDraft();
     renderNewJourney();
@@ -3076,8 +3091,12 @@
 
   function timeChoiceMarkup(kind) {
     const isDate = kind.endsWith('-date');
-    const choice = planState.timeChoice || { mode: 'range' };
-    const mode = choice.mode || 'range';
+    const choice = planState.timeChoice || {};
+    // 用户已答过该问题时，用之前的回答预置；显式切换则以切换为准
+    const storedMode = stored
+      ? (stored.uncertain ? 'uncertain' : (!isDate && stored.allDay) ? 'all-day' : 'range')
+      : 'range';
+    const mode = choice.mode || storedMode;
     const stored = kind === 'depart-date' ? planState.departDateRange
       : kind === 'depart-time' ? planState.departTimeRange
       : kind === 'return-date' ? planState.returnDateRange
@@ -3184,7 +3203,15 @@
   /** Validate one time-range panel submission. */
   function readTimeChoice(kind, val) {
     const isDate = kind.endsWith('-date');
-    const mode = planState.timeChoice?.mode || 'range';
+    const stored = kind === 'depart-date' ? planState.departDateRange
+      : kind === 'depart-time' ? planState.departTimeRange
+      : kind === 'return-date' ? planState.returnDateRange
+      : planState.returnTimeRange;
+    // 与 timeChoiceMarkup 一致：未显式切换时用之前的回答
+    const storedMode = stored
+      ? (stored.uncertain ? 'uncertain' : (!isDate && stored.allDay) ? 'all-day' : 'range')
+      : 'range';
+    const mode = planState.timeChoice?.mode || storedMode;
     if (mode === 'uncertain') return { uncertain: true };
     if (!isDate && mode === 'all-day') return { allDay: true };
     if (isDate) {
