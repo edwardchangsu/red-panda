@@ -3428,7 +3428,8 @@
         const addressRow = addressText
           ? `<tr><th>${esc(t('plan.fieldAddress'))}</th><td>${esc(addressText)}</td></tr>`
           : '';
-        if (!timeRows && !addressRow) return `<tr><th>${esc(label)}</th><td></td></tr>`;
+        // 出发 / 返回在用户回答之前没有任何信息，不显示表头。
+        if (!timeRows && !addressRow) return '';
         return `<tr><th>${esc(label)}</th><td><table class="plan-vertical-table plan-nested-table"><tbody>${timeRows}${addressRow}</tbody></table></td></tr>`;
       };
 
@@ -3444,9 +3445,12 @@
         && !plan.departDateRange && !plan.returnDateRange && !plan.departTimeRange && !plan.returnTimeRange) {
         return '';
       }
-      return `<div class="plan-item plan-summary">
+      // 只保留「摘要」这一个圆角矩形框；「摘要」标题写在框外边。
+      return `<div class="plan-summary-group">
         <h3 class="plan-summary-title">${esc(t('plan.summary'))}</h3>
-        <table class="plan-vertical-table"><tbody>${destRow}${departure}${ret}</tbody></table>
+        <div class="plan-item plan-summary">
+          <table class="plan-vertical-table"><tbody>${destRow}${departure}${ret}</tbody></table>
+        </div>
       </div>`;
     }
 
@@ -3492,31 +3496,10 @@
 
     const tripMarkup = () => {
       const summaryMarkup = buildTripSummary(plan);
-      // 多个目的地各自成表；聊天里没提到的字段整行不显示。
-      const itemCards = plan.items
-        .map((item) => {
-          const rows = [
-            { label: t('plan.fieldDestination'), value: item.destination, text: esc(item.destination) },
-            { label: t('plan.fieldDepart'), value: item.departTime, text: esc(fmtDate(item.departTime)) },
-            { label: t('plan.fieldReturn'), value: item.returnTime, text: esc(fmtDate(item.returnTime)) },
-          ].filter((row) => String(row.value ?? '').trim());
-          if (!rows.length) return '';
-          return `
-            <div class="plan-item">
-              <table class="plan-vertical-table">
-                <tbody>
-                  ${rows
-                    .map((row) => `<tr><th>${row.label}</th><td>${row.text}</td></tr>`)
-                    .join('')}
-                </tbody>
-              </table>
-            </div>`;
-        })
-        .filter(Boolean)
-        .join('');
-      const hasAnything = Boolean(summaryMarkup || itemCards);
+      // 只保留「摘要」这一个圆角矩形框，不再额外渲染每个目的地的第二张表。
+      const hasAnything = Boolean(summaryMarkup);
       const details = hasAnything
-        ? `<div class="plan-item-list">${summaryMarkup}${itemCards}</div>`
+        ? `<div class="plan-item-list">${summaryMarkup}</div>`
         : `<p class="plan-empty">${t('plan.planEmpty')}</p>`;
       const title = esc(planTitle());
       const titleMarkup = plan.editingTitle
