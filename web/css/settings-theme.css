@@ -77,10 +77,10 @@
 .footprint-card{width:100%;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);text-align:left;padding:20px;color:var(--ink);box-shadow:var(--shadow-soft)}
 .footprint-copy{display:flex;justify-content:space-between;align-items:center}
 .footprint-copy strong{font-size:19px}.footprint-copy span,.footprint-card p{color:var(--muted);font-size:13px}
-.footprint-map{height:240px;position:relative;margin:16px -4px 8px;padding:10px;background:linear-gradient(180deg, color-mix(in srgb, var(--seal) 4%, var(--map-bg)) 0%, var(--map-bg) 100%);border-radius:18px;overflow:hidden}
+.footprint-map{height:240px;position:relative;margin:16px -4px 8px;padding:8px 6px;background:linear-gradient(180deg, color-mix(in srgb, #7aa7c7 10%, var(--map-bg)) 0%, var(--map-bg) 100%);border-radius:18px;overflow:hidden}
 .footprint-hex-map{width:100%;height:100%;display:block}
-.footprint-hex-map .hex-cell{fill:var(--map-fill);stroke:color-mix(in srgb, var(--line) 72%, #fff);stroke-width:0.9;transition:fill .2s ease}
-.footprint-hex-map .hex-cell.lit{fill:color-mix(in srgb, var(--seal) 72%, #f2c9a8);stroke:color-mix(in srgb, var(--seal) 35%, #fff)}
+.footprint-hex-map .hex-cell{fill:color-mix(in srgb, var(--map-fill) 92%, #d8d1c4);stroke:color-mix(in srgb, var(--map-bg) 85%, #fff);stroke-width:0.45;transition:fill .2s ease}
+.footprint-hex-map .hex-cell.lit{fill:color-mix(in srgb, var(--seal) 78%, #f2b98a);stroke:color-mix(in srgb, var(--seal) 30%, #fff);stroke-width:0.55}
 .footprint-hex-map .hex-cell.lit:hover{fill:var(--seal)}
 .settings-page{padding-top:12px}.settings-detail .card{background:var(--card);border-color:var(--line)}.settings-page.about-page{display:flex;flex-direction:column;justify-content:center;align-items:stretch;padding:0}
 .settings-group{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow-soft)}
