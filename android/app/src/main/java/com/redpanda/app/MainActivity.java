@@ -52,8 +52,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class MainActivity extends Activity {
     private static final String START_URL = "file:///android_asset/www/index.html";
-    private static final int PAPER_COLOR = Color.rgb(247, 242, 232);
-    private static final int DARK_PAPER_COLOR = Color.rgb(20, 25, 26);
+    private static final int PAPER_COLOR = Color.rgb(246, 246, 244);
+    private static final int DARK_PAPER_COLOR = Color.rgb(18, 18, 18);
     private static final String PREFS_NAME = "red-panda";
     private static final String PREF_THEME = "theme_mode";
     private static final int GEOLOCATION_REQUEST_CODE = 7101;

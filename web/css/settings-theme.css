@@ -79,8 +79,8 @@
 .footprint-copy strong{font-size:19px}.footprint-copy span,.footprint-card p{color:var(--muted);font-size:13px}
 .footprint-map{height:240px;position:relative;margin:16px -4px 8px;padding:8px 6px;background:var(--map-bg);border-radius:18px;overflow:hidden}
 .footprint-hex-map{width:100%;height:100%;display:block}
-.footprint-hex-map .hex-cell{fill:color-mix(in srgb, var(--map-fill) 92%, #d8d1c4);stroke:color-mix(in srgb, var(--map-bg) 85%, #fff);stroke-width:0.45;transition:fill .2s ease}
-.footprint-hex-map .hex-cell.lit{fill:color-mix(in srgb, var(--seal) 78%, #f2b98a);stroke:color-mix(in srgb, var(--seal) 30%, #fff);stroke-width:0.55}
+.footprint-hex-map .hex-cell{fill:color-mix(in srgb, var(--map-fill) 92%, #cfcfcf);stroke:color-mix(in srgb, var(--map-bg) 85%, #fff);stroke-width:0.45;transition:fill .2s ease}
+.footprint-hex-map .hex-cell.lit{fill:color-mix(in srgb, var(--seal) 78%, #bdbdbd);stroke:color-mix(in srgb, var(--seal) 30%, #fff);stroke-width:0.55}
 .footprint-hex-map .hex-cell.lit:hover{fill:var(--seal)}
 .settings-page{padding-top:12px}.settings-detail .card{background:var(--card);border-color:var(--line)}.settings-page.about-page{display:flex;flex-direction:column;justify-content:center;align-items:stretch;padding:0}
 .settings-group{background:var(--paper-deep);border:0;border-radius:18px;overflow:hidden;box-shadow:none}
@@ -257,15 +257,15 @@
   text-decoration: underline;
 }
 
-/* ---- dark theme: components that intentionally use a fixed deep red ------- */
+/* ---- dark theme: keep primary actions high-contrast in monochrome ------- */
 
 [data-theme="dark"] .nav-btn.nav-create,
 [data-theme="dark"] .seal,
 [data-theme="dark"] .action-primary,
 [data-theme="dark"] .chat-send,
 [data-theme="dark"] .btn.primary {
-  background: linear-gradient(140deg, #3a3a3a, #111111);
-  color: #fff8ec;
+  background: linear-gradient(140deg, #3a3a3a, #1a1a1a);
+  color: #f5f5f5;
 }
 
 [data-theme="dark"] .nav-btn.nav-create {
@@ -273,7 +273,7 @@
 }
 
 [data-theme="dark"] .seal {
-  color: #fff7ea;
+  color: #f5f5f5;
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.16),
     0 8px 18px rgba(0, 0, 0, 0.4);
@@ -314,7 +314,7 @@
 }
 
 [data-theme="dark"] .toast[data-type="error"] {
-  background: rgba(140, 47, 35, 0.97);
+  background: rgba(72, 72, 72, 0.97);
 }
 
 [data-theme="dark"] .app-status {
@@ -774,7 +774,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #fffdf9;
+  background: var(--paper-deep);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
   transition: transform 0.18s ease;
 }
