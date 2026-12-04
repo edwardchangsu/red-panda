@@ -78,7 +78,7 @@
   width: calc(50% - 4px);
   border-radius: 999px;
   background: var(--card);
-  box-shadow: 0 2px 10px rgba(72, 55, 32, 0.14);
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
   /* 位置由页面横向滚动实时驱动，和子页面滑动完全同步 */
   will-change: transform;
   pointer-events: none;
@@ -214,7 +214,7 @@
   border-radius: 18px;
   object-fit: contain;
   margin-bottom: 6px;
-  filter: drop-shadow(0 6px 14px rgba(72, 55, 32, 0.16));
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,0.12));
 }
 
 .chat-empty h2 {
@@ -266,12 +266,12 @@
 .is-user .chat-bubble {
   border: 0;
   border-bottom-right-radius: 6px;
-  background: linear-gradient(140deg, #b34434, var(--seal-dark));
+  background: linear-gradient(140deg, #3a3a3a, #111111);
   color: #fff8ec;
 }
 
 .chat-msg.is-error .chat-bubble {
-  border-color: rgba(168, 58, 44, 0.35);
+  border-color: rgba(0,0,0,0.25);
   color: var(--seal-dark);
 }
 
@@ -345,7 +345,7 @@
 }
 
 .chat-composer:focus-within {
-  border-color: rgba(168, 58, 44, 0.45);
+  border-color: rgba(0,0,0,0.3);
 }
 
 .chat-composer textarea {
@@ -374,7 +374,7 @@
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: linear-gradient(140deg, #b34434, var(--seal-dark));
+  background: linear-gradient(140deg, #3a3a3a, #111111);
   color: #fff8ec;
   box-shadow: 0 4px 12px rgba(140, 47, 35, 0.28);
   transition: transform 0.14s ease, opacity 0.18s ease;
@@ -615,7 +615,7 @@
 }
 
 .btn.primary {
-  background: linear-gradient(140deg, #b34434, var(--seal-dark));
+  background: linear-gradient(140deg, #3a3a3a, #111111);
   color: #fff8ec;
   box-shadow: 0 12px 26px rgba(140, 47, 35, 0.22);
 }
@@ -631,13 +631,13 @@
 }
 
 .btn.danger {
-  border-color: rgba(168, 58, 44, 0.32);
+  border-color: rgba(0,0,0,0.22);
   background: transparent;
   color: var(--seal-dark);
 }
 
 .btn.danger:hover {
-  background: rgba(168, 58, 44, 0.06);
+  background: rgba(0,0,0,0.04);
 }
 
 .btn.block {
@@ -663,7 +663,7 @@
   font-size: inherit;
   font-weight: 600;
   text-decoration: underline;
-  text-decoration-color: rgba(168, 58, 44, 0.35);
+  text-decoration-color: rgba(0,0,0,0.3);
   text-underline-offset: 4px;
 }
 
@@ -699,7 +699,7 @@
 .tab.active {
   background: var(--card);
   color: var(--ink);
-  box-shadow: 0 3px 10px rgba(72, 55, 32, 0.08);
+  box-shadow: 0 3px 10px rgba(0,0,0,0.06);
 }
 
 /* ---- 回忆 ---------------------------------------------------------------- */
@@ -725,7 +725,7 @@
 
 .memory-card:hover {
   border-color: var(--line-strong);
-  box-shadow: 0 10px 24px rgba(72, 55, 32, 0.1);
+  box-shadow: 0 10px 24px rgba(0,0,0,0.08);
 }
 
 .memory-card:active {
@@ -849,8 +849,8 @@
 }
 
 .memory-input:focus {
-  border-color: rgba(168, 58, 44, 0.55);
-  box-shadow: 0 0 0 4px rgba(168, 58, 44, 0.09);
+  border-color: rgba(0,0,0,0.35);
+  box-shadow: 0 0 0 4px rgba(0,0,0,0.06);
 }
 
 .memory-actions {
@@ -906,7 +906,7 @@
 
 .journey-card:hover {
   border-color: var(--line-strong);
-  box-shadow: 0 10px 24px rgba(72, 55, 32, 0.1);
+  box-shadow: 0 10px 24px rgba(0,0,0,0.08);
 }
 
 .journey-card:active {

@@ -105,7 +105,7 @@
 .language-choice-list{width:100%;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
 .language-choice{width:100%;min-height:58px;padding:0 18px;border:0;border-bottom:1px solid var(--line);background:transparent;display:flex;align-items:center;justify-content:space-between;text-align:left;color:var(--ink);font-size:15px}
 .language-choice:last-child{border-bottom:0}
-.language-choice.is-selected{background:rgba(168,58,44,.045)}
+.language-choice.is-selected{background:rgba(0,0,0,.035)}
 .language-choice-name{font-weight:500}
 .language-radio{width:20px;height:20px;border:2px solid var(--line-strong);border-radius:50%;display:grid;place-items:center}
 .language-choice.is-selected .language-radio{border-color:var(--seal)}
@@ -146,11 +146,11 @@
 .account-edit-field{display:grid;gap:8px}
 .account-edit-field>span,.account-field-title{color:var(--ink-soft);font-size:13px;font-weight:600}
 .account-edit-field input{width:100%;min-height:50px;padding:12px 14px;border:1px solid var(--line-strong);border-radius:14px;background:var(--card);color:var(--ink);font-size:15px;outline:none}
-.account-edit-field input:focus{border-color:var(--seal);box-shadow:0 0 0 3px rgba(168,58,44,.1)}
+.account-edit-field input:focus{border-color:var(--seal);box-shadow:0 0 0 3px rgba(0,0,0,.08)}
 .account-edit-field input::placeholder{color:var(--placeholder)}
 .current-email-block{display:grid;gap:6px;margin:4px 0 18px;padding:0}
 .current-email-block strong{font-size:15px;font-weight:600;color:var(--ink)}
-.pending-email-status{position:relative;margin-top:6px;padding:14px;border-radius:14px;background:rgba(62,107,91,.09);color:var(--ink-soft)}
+.pending-email-status{position:relative;margin-top:6px;padding:14px;border-radius:14px;background:rgba(0,0,0,.05);color:var(--ink-soft)}
 .status-close-btn{position:absolute;top:6px;right:7px;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--muted);font:inherit;font-size:22px;line-height:1;cursor:pointer}
 .status-close-btn:hover{background:rgba(0,0,0,.06)}
 .pending-email-status[hidden]{display:none}
@@ -160,12 +160,12 @@
 
 .email-result-page{display:grid;align-content:center;padding-top:18px;padding-bottom:calc(60px + env(safe-area-inset-bottom))}
 .email-verified-result{width:100%;max-width:480px;margin:0 auto;text-align:center;padding:22px 6px}
-.email-result-check{width:58px;height:58px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:rgba(62,107,91,.13);color:var(--jade);font-size:30px;font-weight:700}
+.email-result-check{width:58px;height:58px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.08);color:var(--jade);font-size:30px;font-weight:700}
 .email-verified-result h1{margin:0 0 12px;color:var(--ink);font-family:var(--serif);font-size:25px}
 .email-verified-result p{margin:0 auto 12px;max-width:420px;color:var(--ink-soft);font-size:15px;line-height:1.8}
 .email-verified-result .email-result-note{color:var(--muted);font-size:13px}
 .email-verified-result .btn{margin-top:18px}
-.email-updated-banner{display:grid;gap:4px;margin:0 0 16px;padding:14px 16px;border-left:4px solid var(--jade);border-radius:10px;background:rgba(62,107,91,.10);color:var(--ink-soft)}
+.email-updated-banner{display:grid;gap:4px;margin:0 0 16px;padding:14px 16px;border-left:4px solid var(--jade);border-radius:10px;background:rgba(0,0,0,.06);color:var(--ink-soft)}
 .email-updated-banner strong{color:var(--jade);font-size:15px}
 .email-updated-banner span{font-size:13px;line-height:1.6}
 .account-refresh-status{margin:0 0 12px;color:var(--jade);font-size:13px;text-align:center}
@@ -244,7 +244,7 @@
 }
 .about-link-value {
   font-size: 13px;
-  color: var(--accent, #b97042);
+  color: var(--accent, #3a3a3a);
   text-decoration: none;
   background: none;
   border: 0;
@@ -264,7 +264,7 @@
 [data-theme="dark"] .action-primary,
 [data-theme="dark"] .chat-send,
 [data-theme="dark"] .btn.primary {
-  background: linear-gradient(140deg, #b34434, #8c2f23);
+  background: linear-gradient(140deg, #3a3a3a, #111111);
   color: #fff8ec;
 }
 
@@ -289,7 +289,7 @@
 }
 
 [data-theme="dark"] .language-choice.is-selected {
-  background: rgba(225, 138, 116, 0.09);
+  background: rgba(255,255,255,0.08);
 }
 
 /* Map tiles are only available in a light style here; invert them so the
@@ -310,7 +310,7 @@
 
 [data-theme="dark"] .toast {
   border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(46, 56, 57, 0.97);
+  background: rgba(28, 28, 28, 0.97);
 }
 
 [data-theme="dark"] .toast[data-type="error"] {
@@ -585,10 +585,10 @@
 }
 
 .doc-country-trigger:focus-visible {
-  border-color: rgba(168, 58, 44, 0.55);
+  border-color: rgba(0,0,0,0.35);
   background: var(--surface-input-focus);
   outline: none;
-  box-shadow: 0 0 0 4px rgba(168, 58, 44, 0.09);
+  box-shadow: 0 0 0 4px rgba(0,0,0,0.06);
 }
 
 .doc-country-value {
@@ -699,9 +699,9 @@
 }
 
 .doc-date-control:focus-within {
-  border-color: rgba(168, 58, 44, 0.55);
+  border-color: rgba(0,0,0,0.35);
   background: var(--surface-input-focus);
-  box-shadow: 0 0 0 4px rgba(168, 58, 44, 0.09);
+  box-shadow: 0 0 0 4px rgba(0,0,0,0.06);
 }
 
 .doc-date-control .doc-date-display {
@@ -797,7 +797,7 @@
 }
 
 .region-switch input[type="checkbox"]:focus-visible + .region-switch-track {
-  box-shadow: 0 0 0 4px rgba(168, 58, 44, 0.12);
+  box-shadow: 0 0 0 4px rgba(0,0,0,0.08);
 }
 
 .region-switch + .language-choice-list,

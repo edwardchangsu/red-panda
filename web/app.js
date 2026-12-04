@@ -166,7 +166,7 @@
   // ---- theme --------------------------------------------------------------
 
   const THEME_MODES = ['system', 'light', 'dark'];
-  const THEME_META = { light: '#f7f2e8', dark: '#14191a' };
+  const THEME_META = { light: '#f6f6f4', dark: '#121212' };
   const systemThemeQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   function normalizeThemeMode(mode) {
