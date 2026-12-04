@@ -4730,11 +4730,79 @@
     });
   }
 
+  function footprintHexMap(places) {
+    const rows = [
+      '......####........####..########',
+      '...#########.....###############',
+      '...#########....################',
+      '....########....################',
+      '.....#######.....##############.',
+      '......######....################',
+      '.......#####....##############..',
+      '........###.....########..###...',
+      '.........####...#######....#....',
+      '.........#####..#####.....###...',
+      '..........####..####......####..',
+      '..........###...###.......####..',
+      '...........##...###........###..',
+      '..........###.............###...',
+      '...........................#....',
+    ].map((r) => r.padEnd(32, '.').slice(0, 32));
+    const land = [];
+    rows.forEach((row, y) => { for (let x = 0; x < row.length; x += 1) if (row[x] === '#') land.push([x, y]); });
+    const hash = (text) => {
+      let h = 2166136261;
+      for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return h >>> 0;
+    };
+    const lit = new Set();
+    const labels = new Map();
+    (places || []).forEach((journey, idx) => {
+      const name = String(journey.destination || journey.name || '').trim();
+      if (!name || !land.length) return;
+      let pick = hash(name.toLowerCase()) % land.length;
+      for (let step = 0; step < land.length && lit.has(`${land[pick][0]}-${land[pick][1]}`); step += 1) pick = (pick + 7) % land.length;
+      const key = `${land[pick][0]}-${land[pick][1]}`;
+      lit.add(key);
+      if (!labels.has(key)) labels.set(key, name);
+      // spread a second neighbor for denser feel on later items
+      if ((idx % 3) === 2) {
+        const [cx, cy] = land[pick];
+        const neighbors = [[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]];
+        const n = neighbors[hash(name + '|n') % neighbors.length];
+        const nk = `${cx + n[0]}-${cy + n[1]}`;
+        if (rows[cy + n[1]] && rows[cy + n[1]][cx + n[0]] === '#') lit.add(nk);
+      }
+    });
+    const r = 10;
+    const w = Math.sqrt(3) * r;
+    const h = 2 * r;
+    const pad = 8;
+    const width = pad * 2 + w * rows[0].length + w / 2;
+    const height = pad * 2 + h * 1.5 * (rows.length - 1) + h;
+    const pts = Array.from({ length: 6 }, (_, i) => {
+      const a = (Math.PI / 180) * (60 * i - 30);
+      return `${(r * Math.cos(a)).toFixed(2)},${(r * Math.sin(a)).toFixed(2)}`;
+    }).join(' ');
+    let cells = '';
+    rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x += 1) {
+        if (row[x] !== '#') continue;
+        const cx = pad + w * (x + (y % 2 ? 0.5 : 0)) + w / 2;
+        const cy = pad + h * 0.75 * y + h / 2;
+        const key = `${x}-${y}`;
+        const on = lit.has(key);
+        const label = labels.get(key);
+        cells += `<g transform="translate(${cx.toFixed(2)} ${cy.toFixed(2)})"><polygon class="hex-cell${on ? ' lit' : ''}" points="${pts}">${label ? `<title>${esc(label)}</title>` : ''}</polygon></g>`;
+      }
+    });
+    return `<svg class="footprint-hex-map" viewBox="0 0 ${width.toFixed(0)} ${height.toFixed(0)}" role="img" aria-label="${esc(t('me.worldFootprints'))}" preserveAspectRatio="xMidYMid meet">${cells}</svg>`;
+  }
+
   function renderMe() {
     const places = (state.journeys || []).filter((journey) => journey.destination || journey.name);
-    const pins = places.slice(0, 12).map((journey, index) => `<span class="footprint-pin pin-${index % 6}" title="${esc(journey.destination || journey.name)}">•</span>`).join('');
     const displayName = state.user?.displayName || state.user?.email?.split('@')[0] || t('nav.me');
-    app.innerHTML = `<div class="screen me-screen"><header class="me-head"><button type="button" class="me-name-edit" id="me-name-edit">${esc(displayName)}</button><button class="paw-btn" data-action="settings" aria-label="${t('settings.title')}"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="4.7" cy="9.9" rx="1.9" ry="2.3" transform="rotate(-28 4.7 9.9)"/><ellipse cx="9.2" cy="5.9" rx="1.9" ry="2.4" transform="rotate(-12 9.2 5.9)"/><ellipse cx="14.8" cy="5.9" rx="1.9" ry="2.4" transform="rotate(12 14.8 5.9)"/><ellipse cx="19.3" cy="9.9" rx="1.9" ry="2.3" transform="rotate(28 19.3 9.9)"/><path d="M12 12c-3.1 0-5.2 2.3-5.2 4.8 0 1.8 1.3 3 3 3 1.1 0 1.6-.7 2.2-.7s1.1.7 2.2.7c1.7 0 3-1.2 3-3 0-2.5-2.1-4.8-5.2-4.8Z"/></svg></button></header><main class="page me-page"><button class="footprint-card" data-action="journeys"><div class="footprint-copy"><strong>${t('me.footprints')}</strong><span id="footprint-count">${places.length} ${t('me.destinations', { n: places.length })}</span></div><div class="footprint-map" aria-label="${t('me.worldFootprints')}"><svg viewBox="0 0 720 330" role="img"><path d="M45 90 82 50 154 38 194 62 220 51 250 80 225 111 195 117 177 151 144 158 129 194 92 190 74 156 48 142ZM230 188 266 176 299 193 309 229 289 267 265 292 245 259 232 230ZM320 80 362 58 404 63 418 79 451 65 495 79 530 100 573 96 622 130 606 155 565 145 538 171 499 162 469 189 439 179 424 151 396 144 373 163 346 145 318 130ZM433 193 461 184 490 204 496 239 474 266 449 243Z"/></svg><span id="footprint-pins">${pins}</span></div><p>${t('me.footprintsSub')}</p></button></main></div>`;
+    app.innerHTML = `<div class="screen me-screen"><header class="me-head"><button type="button" class="me-name-edit" id="me-name-edit">${esc(displayName)}</button><button class="paw-btn" data-action="settings" aria-label="${t('settings.title')}"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="4.7" cy="9.9" rx="1.9" ry="2.3" transform="rotate(-28 4.7 9.9)"/><ellipse cx="9.2" cy="5.9" rx="1.9" ry="2.4" transform="rotate(-12 9.2 5.9)"/><ellipse cx="14.8" cy="5.9" rx="1.9" ry="2.4" transform="rotate(12 14.8 5.9)"/><ellipse cx="19.3" cy="9.9" rx="1.9" ry="2.3" transform="rotate(28 19.3 9.9)"/><path d="M12 12c-3.1 0-5.2 2.3-5.2 4.8 0 1.8 1.3 3 3 3 1.1 0 1.6-.7 2.2-.7s1.1.7 2.2.7c1.7 0 3-1.2 3-3 0-2.5-2.1-4.8-5.2-4.8Z"/></svg></button></header><main class="page me-page"><button class="footprint-card" data-action="journeys"><div class="footprint-copy"><strong>${t('me.footprints')}</strong><span id="footprint-count">${places.length} ${t('me.destinations', { n: places.length })}</span></div><div class="footprint-map" id="footprint-map" aria-label="${t('me.worldFootprints')}">${footprintHexMap(places)}</div><p>${t('me.footprintsSub')}</p></button></main></div>`;
 
     const nameButton = document.getElementById('me-name-edit');
     nameButton?.addEventListener('click', () => {
@@ -4796,9 +4864,10 @@
       state.journeys = journeys;
       if (parseRoute().name !== 'me') return;
       const count = document.getElementById('footprint-count');
-      const markers = document.getElementById('footprint-pins');
-      if (count) count.textContent = `${journeys.length} ${t('me.destinations', { n: journeys.length })}`;
-      if (markers) markers.innerHTML = journeys.filter((journey) => journey.destination || journey.name).slice(0, 12).map((journey, index) => `<span class="footprint-pin pin-${index % 6}" title="${esc(journey.destination || journey.name)}">•</span>`).join('');
+      const map = document.getElementById('footprint-map');
+      const placesNow = (journeys || []).filter((journey) => journey.destination || journey.name);
+      if (count) count.textContent = `${placesNow.length} ${t('me.destinations', { n: placesNow.length })}`;
+      if (map) map.innerHTML = footprintHexMap(placesNow);
     }).catch(() => {});
   }
 
