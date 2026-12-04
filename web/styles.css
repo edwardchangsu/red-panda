@@ -59,9 +59,6 @@
   --status-success: #4a4a4a;
   --status-danger: #5a5a5a;
   --status-warning: #6a6a6a;
-  --body-glow-seal: rgba(0, 0, 0, 0.03);
-  --body-glow-jade: rgba(0, 0, 0, 0.02);
-  --grain: rgba(0, 0, 0, 0.018);
   --app-border: rgba(0, 0, 0, 0.1);
   --app-shadow: 0 34px 90px rgba(0, 0, 0, 0.1);
   --tint: rgba(0, 0, 0, 0.05);
@@ -117,9 +114,6 @@
   --status-success: #cfcfcf;
   --status-danger: #d0d0d0;
   --status-warning: #bdbdbd;
-  --body-glow-seal: rgba(255, 255, 255, 0.04);
-  --body-glow-jade: rgba(255, 255, 255, 0.02);
-  --grain: rgba(255, 255, 255, 0.018);
   --app-border: rgba(255, 255, 255, 0.1);
   --app-shadow: 0 34px 90px rgba(0, 0, 0, 0.42);
   --tint: rgba(255, 255, 255, 0.06);
@@ -148,27 +142,8 @@ body {
   font-family: var(--sans);
   font-size: 16px;
   line-height: 1.5;
-  background:
-    radial-gradient(circle at 12% 4%, var(--body-glow-seal), transparent 38%),
-    radial-gradient(circle at 88% 92%, var(--body-glow-jade), transparent 42%),
-    var(--paper);
+  background: var(--paper);
   -webkit-tap-highlight-color: transparent;
-}
-
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.45;
-  background-image: repeating-linear-gradient(
-    115deg,
-    var(--grain) 0,
-    var(--grain) 1px,
-    transparent 1px,
-    transparent 7px
-  );
-  z-index: 0;
 }
 
 button,
@@ -1116,7 +1091,7 @@ img.seal {
   gap: 22px;
   /* 离线提示条贴在底部时，为它让位，避免和底部的语言切换胶囊叠在一起。 */
   padding: 30px 24px calc(28px + env(safe-area-inset-bottom) + var(--offline-h, 0px));
-  /* 背景保持透明，让通知栏到页面是同一层纸纹渐变，和行程 / 回忆一致 */
+  /* 背景保持透明，与页面统一的纯色底色一致 */
   background: transparent;
 }
 

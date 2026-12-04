@@ -65,7 +65,7 @@
 }
 
 /* Me tab and Android-style settings, using the app's warm travel palette */
-/* 背景保持透明，让通知栏到页面是同一层纸纹渐变，和行程 / 回忆一致 */
+/* 背景保持透明，与页面统一的纯色底色一致 */
 .me-screen,.settings-screen{min-height:calc(100vh - var(--top-inset));min-height:calc(100dvh - var(--top-inset));background:transparent;color:var(--ink)}
 .me-head{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 22px}
 .me-name-edit{min-width:0;max-width:calc(100% - 70px);padding:6px 0;border:0;background:transparent;text-align:left;color:var(--ink);font:inherit;font-size:24px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
