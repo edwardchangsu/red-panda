@@ -68,12 +68,11 @@
   --brand: #fb5f01;
   --brand-deep: #d94f00;
   --brand-shadow: rgba(217, 79, 0, 0.28);
-  /* 离线提示条：暖橘底色，比纯黑条柔和 */
-  --offline-bg: #fbe7d8;
-  --offline-ink: #7a4218;
-  --offline-line: rgba(176, 80, 27, 0.16);
-  --offline-btn-bg: #b0501b;
-  --offline-btn-ink: #fff8f2;
+  /* 离线提示条：橙色系底色，比纯黑条柔和 */
+  --offline-bg: #fbdcc4;
+  --offline-ink: #7c2d12;
+  --offline-btn-bg: #c2410c;
+  --offline-btn-ink: #fff7ed;
   /* 计划页全屏背景上的薄纱：浅色主题也要能读清页面文字 */
   --plan-bg-veil-top: rgba(246, 246, 244, 0.4);
   --plan-bg-veil-bottom: rgba(246, 246, 244, 0.76);
@@ -132,11 +131,10 @@
   --brand: #e8621a;
   --brand-deep: #c24700;
   --brand-shadow: rgba(0, 0, 0, 0.42);
-  --offline-bg: #3a2a1f;
-  --offline-ink: #f2dccb;
-  --offline-line: rgba(255, 168, 105, 0.16);
-  --offline-btn-bg: #d97a3f;
-  --offline-btn-ink: #1a1008;
+  --offline-bg: #43281a;
+  --offline-ink: #f6d3b8;
+  --offline-btn-bg: #f97316;
+  --offline-btn-ink: #2a1205;
   --plan-bg-veil-top: rgba(18, 18, 18, 0.42);
   --plan-bg-veil-bottom: rgba(18, 18, 18, 0.78);
 }
@@ -687,8 +685,8 @@ img.seal {
   font-size: 12px;
   line-height: 1.3;
   text-align: center;
-  border-top: 1px solid var(--offline-line);
-  box-shadow: 0 -2px 12px rgba(120, 70, 30, 0.12);
+  border-top: 0;
+  box-shadow: 0 -2px 12px rgba(194, 65, 12, 0.12);
 }
 
 .app-status[hidden] {
