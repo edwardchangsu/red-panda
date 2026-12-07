@@ -6,6 +6,14 @@
 
 ## 已完成
 
+### 底部导航图标与滑动选中背景（已验证）
+- 「行程 / 回忆 / 发现 / 我」导航按钮加入独立线框 / 填充 SVG 图标；四个图标整体放大，未选中项图标与文字略小、略淡；按钮内外留白收紧；三语文案不变。
+- 选中项图标平滑轻放大，但「行程」保持静止；四组「行程 / 回忆 / 发现 / 我」选中 / 未选中 SVG 图标均替换为 `first_preview_icons_svg.zip` 用户提供版本；保留每张图原始 viewBox 与路径、`currentColor`、`fill-rule="evenodd"`、`clip-rule="evenodd"` 与真透明镂空；「行程」不叠加动画。
+- 离线提示条文案前加断网图标，重试按钮加刷新图标；重试中保留离线图标。
+- 选中背景从原 `.is-active` 单按钮底色改为共用长圆形 `.nav-indicator`：切换按钮时从上一个按钮位置平滑滑到下一个按钮；窗口尺寸、安全区、语言与字体加载后重新对齐；仅在安全区实际变化时因 insets 重新定位，避免 Android `onPageFinished` 重复回调打断滑动；`prefers-reduced-motion` 下禁用过渡。
+- Service Worker 缓存版本升至 `red-panda-shell-v32`。
+- `node --check web/*.js web/js/*.js`、`cd server && node --test`（76/76）、`./scripts/build-android.sh` 通过；`adb install -r build/android/red-panda.apk` 已安装到 `ELI AN00`，真机启动与四个主导航切换冒烟测试通过。
+
 ### 基线能力
 - 零依赖 Node.js 22.5+ 服务端：邮箱注册/验证/登录/登出/改邮箱/改密码/重置密码、滑动会话、服务看板。
 - 本地优先客户端（IndexedDB 按账号隔离）：行程管理、草稿箱、回忆图文视频记录、`.rpd` 压缩备份导入导出、中/英/德三语、浅色/深色主题。
