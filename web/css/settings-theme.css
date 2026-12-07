@@ -259,7 +259,6 @@
 
 /* ---- dark theme: keep primary actions high-contrast in monochrome ------- */
 
-[data-theme="dark"] .nav-btn.nav-create,
 [data-theme="dark"] .seal,
 [data-theme="dark"] .action-primary,
 [data-theme="dark"] .chat-send,
@@ -269,7 +268,7 @@
 }
 
 [data-theme="dark"] .nav-btn.nav-create {
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.42);
 }
 
 [data-theme="dark"] .seal {
