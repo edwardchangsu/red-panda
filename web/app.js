@@ -5944,7 +5944,11 @@
             <span class="origin-select-arrow" aria-hidden="true">›</span>
           </button>`).join('')
         : origins.map((o, i) => `<div class="origin-swipe" data-origin-index="${i}">
-        <button type="button" class="origin-swipe-delete" data-origin-delete="${i}" aria-label="${esc(t('draft.delete'))}">${esc(t('draft.delete'))}</button>
+        <button type="button" class="origin-swipe-delete" data-origin-delete="${i}" aria-label="${esc(t('draft.delete'))}">
+          <svg class="origin-swipe-delete-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M7 6l1 14h8l1-14"/><path d="M10 10v6"/><path d="M14 10v6"/>
+          </svg>
+        </button>
         <div class="origin-swipe-row">
           <div class="origin-item-main"><strong>${esc(o.name || o.address || '—')}</strong><small>${esc(o.address || [o.district,o.city,o.province].filter(Boolean).join('') || '')}</small></div>
         </div>

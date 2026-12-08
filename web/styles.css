@@ -1480,18 +1480,18 @@ html.is-offline .auth-screen {
 .origin-swipe + .origin-swipe { border-top: 0; margin-top: 6px; }
 .origin-swipe-delete {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  bottom: 8px;
+  top: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 56px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.1);
-  color: var(--seal-dark);
+  width: 72px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: #e35a2b;
+  color: #fff;
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
@@ -1499,9 +1499,13 @@ html.is-offline .auth-screen {
   pointer-events: none;
   transition: opacity 0.18s ease;
 }
+.origin-swipe-delete-icon {
+  display: block;
+  flex: 0 0 auto;
+}
 .origin-swipe.is-open .origin-swipe-delete { opacity: 1; pointer-events: auto; }
 .origin-swipe.is-swiping .origin-swipe-delete { transition: none; }
-.origin-swipe-delete:active { background: rgba(0, 0, 0, 0.16); }
+.origin-swipe-delete:active { background: #c94b20; }
 .origin-swipe-row {
   position: relative;
   z-index: 1;
