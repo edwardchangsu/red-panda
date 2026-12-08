@@ -119,6 +119,7 @@ test('语言与地区偏好按语言取默认值并正确格式化日期、时�
   assert.equal(region.formatCurrency(1234.5, { currency: 'CNY', groupSeparator: ',', decimalSeparator: '.' }), '¥1,234.50');
   assert.equal(region.formatCurrency(1234.5, { currency: 'USD', groupSeparator: ',', decimalSeparator: '.' }), '$1,234.50');
   assert.equal(region.formatCurrency(1234.5, { currency: 'EUR', groupSeparator: '.', decimalSeparator: ',' }), '1.234,50\u00a0€');
+  assert.equal(region.formatCurrency(1234.5, { currency: 'CHF', groupSeparator: ',', decimalSeparator: '.' }), 'CHF\u00a01,234.50');
 
   const sample = new Date(2026, 11, 1, 15, 45);
   assert.match(region.formatDate(sample, { locale: 'en-US', dateFormat: 'locale' }), /December 1, 2026/);

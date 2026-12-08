@@ -5,7 +5,7 @@
   // every choice can be overridden from Settings → Language & region.
   const DATE_FORMATS = ['locale', 'system', 'ymd', 'dmy', 'mdy'];
   const TIME_FORMATS = ['24h', '12h'];
-  const CURRENCIES = ['CNY', 'EUR', 'USD'];
+  const CURRENCIES = ['CNY', 'EUR', 'USD', 'CHF'];
   const SEPARATORS = [',', '.'];
   const FOLLOW_SYSTEM = 'system';
 
@@ -19,6 +19,7 @@
     CNY: { symbol: '¥', suffix: false },
     EUR: { symbol: '€', suffix: true },
     USD: { symbol: '$', suffix: false },
+    CHF: { symbol: 'CHF', suffix: false },
   };
 
   function defaultsForLocale(locale) {
@@ -61,6 +62,7 @@
     const language = languageOfLocale(tag);
     if (region === 'CN' || language === 'zh') return 'CNY';
     if (region === 'US') return 'USD';
+    if (region === 'CH' || region === 'LI') return 'CHF';
     if (language === 'en' && !region) return defaultsForLocale(fallbackLocale).currency;
     return language === 'en' && region !== 'CN' ? 'USD' : 'EUR';
   }
@@ -163,7 +165,8 @@
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
-    return meta.suffix ? `${amount}\u00a0${meta.symbol}` : `${meta.symbol}${amount}`;
+    if (meta.suffix) return `${amount}\u00a0${meta.symbol}`;
+    return meta.symbol.length > 1 ? `${meta.symbol}\u00a0${amount}` : `${meta.symbol}${amount}`;
   }
 
   function formatDate(date, options = {}) {

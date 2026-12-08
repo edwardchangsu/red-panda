@@ -521,6 +521,7 @@
             ['CNY', esc(t('settings.regionCurrencyCny'))],
             ['EUR', esc(t('settings.regionCurrencyEur'))],
             ['USD', esc(t('settings.regionCurrencyUsd'))],
+            ['CHF', esc(t('settings.regionCurrencyChf'))],
           ]))}
         </div>
         <div class="region-section">
