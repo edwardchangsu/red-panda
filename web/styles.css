@@ -1484,15 +1484,17 @@ html.is-offline .auth-screen {
   right: 0;
   bottom: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   width: 72px;
   padding: 0;
   border: none;
   border-radius: 0;
   background: #e35a2b;
   color: #fff;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   opacity: 0;
@@ -1502,6 +1504,9 @@ html.is-offline .auth-screen {
 .origin-swipe-delete-icon {
   display: block;
   flex: 0 0 auto;
+}
+.origin-swipe-delete-text {
+  line-height: 1;
 }
 .origin-swipe.is-open .origin-swipe-delete { opacity: 1; pointer-events: auto; }
 .origin-swipe.is-swiping .origin-swipe-delete { transition: none; }
